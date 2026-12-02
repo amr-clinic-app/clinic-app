@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f4e5f">
+<link rel="manifest" href="manifest.json">
+<title>Clinic</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d2433;--mute:#7a8191;--acc:#1f4e5f;--line:#e6e3dc}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--acc);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;font-weight:600;flex:1;letter-spacing:.3px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 16px;background:var(--acc);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}
+header button{background:rgba(255,255,255,.18)}
+button.danger{background:#fff;color:#a33;border:1px solid #e3c4c4}
+main{max-width:820px;margin:0 auto;padding:16px}
+input,textarea,select{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:12px;color:var(--mute);margin:14px 0 5px;text-transform:uppercase;letter-spacing:.6px}
+label.chk{display:flex;gap:8px;align-items:center;text-transform:none;font-size:14px;color:var(--ink);letter-spacing:0}
+label.chk input{width:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.row>.fit{flex:none}
+.pt{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.pt b{font-size:16px}.pt span{color:var(--mute);font-size:13px}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:8px}
+.imgs div{position:relative}.imgs img{width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.imgs button{position:absolute;top:4px;right:4px;padding:2px 8px;background:rgba(0,0,0,.55)}
+.visit h3{margin:0 0 2px;font-size:15px}
+.visit p{white-space:pre-wrap;margin:6px 0}
+.tag{font-size:11px;color:var(--acc);text-transform:uppercase;letter-spacing:.5px}
+.empty{text-align:center;color:var(--mute);padding:40px 0}
+.note{color:var(--mute);font-size:13px;line-height:1.5}
+#st{font-size:12px;opacity:.85}
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9;gap:10px}
+.viewer img{max-width:96%;max-height:88%}
+.viewer a{color:#fff}
+</style></head><body>
+<header><button id="back" style="display:none">‹</button><h1 id="title">Clinic</h1><span id="st"></span><button id="new" style="display:none">+ New</button><button id="menu" style="display:none">⋯</button></header>
+<main id="app"></main>
+<script>
+// ===== Settings =====
+// Google OAuth client ID (public identifier, safe to ship). Filled in once created.
+const GOOGLE_CLIENT_ID = '367015803809-222lngmbqgmcv0vjm64njbfh7djloav3.apps.googleusercontent.com';
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Date.now().toString(36)+crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
+const fmt=t=>new Date(t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64e=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+
+// ===== Local encrypted store (IndexedDB) =====
+let db,KEY,mem={patients:{},visits:{},images:{}};
+const idb=new Promise((res,rej)=>{const o=indexedDB.open('clinic2',1);
+  o.onupgradeneeded=e=>{e.target.result.createObjectStore('rec',{keyPath:'id'});e.target.result.createObjectStore('meta',{keyPath:'k'})};
+  o.onsuccess=e=>{db=e.target.result;res()};o.onerror=rej});
+const st=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
+const rq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const getMeta=k=>rq(st('meta').get(k)).then(x=>x&&x.v);
+const setMeta=(k,v)=>rq(st('meta','readwrite').put({k,v}));
+const allRec=()=>rq(st('rec').getAll());
+const putRec=r=>rq(st('rec','readwrite').put(r));
+
+// ===== Crypto =====
+async function deriveKey(pass,salt){
+  const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function seal(bytes){const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,bytes));
+  const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return out}
+async function open(bytes){const b=new Uint8Array(bytes);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},KEY,b.slice(12)))}
+// record payload: JSON header line + optional binary. Format: 4-byte header length, header JSON, blob bytes
+async function packRec(obj,blob){const h=enc.encode(JSON.stringify(obj));const bb=blob?new Uint8Array(await blob.arrayBuffer()):new Uint8Array(0);
+  const out=new Uint8Array(4+h.length+bb.length);new DataView(out.buffer).setUint32(0,h.length);out.set(h,4);out.set(bb,4+h.length);return seal(out)}
+async function unpackRec(bytes){const p=await open(bytes);const n=new DataView(p.buffer,p.byteOffset).getUint32(0);
+  const obj=JSON.parse(dec.decode(p.slice(4,4+n)));const rest=p.slice(4+n);
+  if(obj.type==='images'&&!obj.del)obj.blob=new Blob([rest],{type:obj.mime||'image/jpeg'});return obj}
+
+// Save a record: encrypt, store locally, push to sync
+async function save(type,obj){
+  obj.u=Date.now();obj.type=type;mem[type][obj.id]=obj;
+  const {blob,...meta}=obj;
+  const bytes=await packRec(meta,blob);
+  await putRec({id:obj.id,type,u:obj.u,data:bytes,dirty:1});
+  sync.soon();
+}
+async function remove(type,id){
+  const u=Date.now();delete mem[type][id];
+  await putRec({id,type,u,data:await packRec({id,type,u,del:1}),dirty:1});sync.soon();
+}
+async function loadAll(){
+  mem={patients:{},visits:{},images:{}};
+  for(const r of await allRec()){const o=await unpackRec(r.data);if(!o.del)mem[r.type][r.id]=o}
+}
+
+// ===== Sync (Google Drive hidden app folder, ciphertext only) =====
+const Drive={
+  tok:null,exp:0,
+  ready(){return !!GOOGLE_CLIENT_ID},
+  async token(interactive){
+    if(this.tok&&Date.now()<this.exp)return this.tok;
+    if(!window.google)await new Promise((r,j)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=r;s.onerror=j;document.head.append(s)});
+    return new Promise((res,rej)=>{
+      const c=google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.appdata',
+        prompt:interactive?'consent':'',callback:r=>{if(r.error)return rej(new Error(r.error));this.tok=r.access_token;this.exp=Date.now()+(r.expires_in-60)*1000;setMeta('gauth',1);res(this.tok)},
+        error_callback:e=>rej(new Error(e.type||'auth'))});
+      c.requestAccessToken();});
+  },
+  async api(url,opt={},interactive){const t=await this.token(interactive);
+    const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});
+    if(!r.ok)throw new Error('drive '+r.status);return r},
+  async list(){let out=[],pt='';do{
+      const r=await(await this.api('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,appProperties)'+(pt?'&pageToken='+pt:''))).json();
+      out.push(...r.files);pt=r.nextPageToken}while(pt);
+    return out.map(f=>({fid:f.id,id:f.name,u:+(f.appProperties?.u||0),type:f.appProperties?.t}))},
+  async get(f){return new Uint8Array(await(await this.api('https://www.googleapis.com/drive/v3/files/'+f.fid+'?alt=media')).arrayBuffer())},
+  async put(id,type,u,bytes,existing){
+    const meta={name:id,appProperties:{u:String(u),t:type},...(existing?{}:{parents:['appDataFolder']})};
+    const bd='b'+uid();const pre=enc.encode(`--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/octet-stream\r\n\r\n`);
+    const post=enc.encode(`\r\n--${bd}--`);const body=new Blob([pre,bytes,post]);
+    const url=existing?'https://www.googleapis.com/upload/drive/v3/files/'+existing+'?uploadType=multipart':'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+    await this.api(url,{method:existing?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body})},
+  async getSalt(){const l=await this.list();const f=l.find(x=>x.id==='salt');return f?this.get(f):null},
+  async putSalt(s){const l=await this.list();const f=l.find(x=>x.id==='salt');await this.put('salt','salt',1,s,f&&f.fid)}
+};
+const sync={
+  t:null,busy:false,
+  setS(m){$('#st').textContent=m},
+  soon(){clearTimeout(this.t);this.t=setTimeout(()=>this.run(),1500)},
+  async run(interactive){
+    if(!KEY||!Drive.ready()||this.busy||!navigator.onLine)return;
+    if(!interactive&&!await getMeta('gauth'))return;
+    this.busy=true;this.setS('Syncing…');
+    try{
+      const remote=new Map((await Drive.list()).map(r=>[r.id,r]));
+      let changed=false;
+      for(const r of await allRec()){
+        const rm=remote.get(r.id);
+        if(!rm||rm.u<r.u)await Drive.put(r.id,r.type,r.u,r.data,rm&&rm.fid);
+        if(r.dirty){r.dirty=0;await putRec(r)}
+      }
+      const local=new Map((await allRec()).map(r=>[r.id,r]));
+      for(const [id,rm] of remote){if(id==='salt')continue;const l=local.get(id);
+        if(!l||l.u<rm.u){const data=await Drive.get(rm);await putRec({id,type:rm.type,u:rm.u,data,dirty:0});changed=true}}
+      if(changed){await loadAll();render()}
+      this.setS('Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
+    }catch(e){this.setS('Sync paused')}
+    this.busy=false;
+  },
+  start(){this.run();clearInterval(this.iv);this.iv=setInterval(()=>this.run(),30000)}
+};
+addEventListener('online',()=>sync.run());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync.run()});
+
+// ===== Unlock / setup =====
+let view=()=>{};
+const render=()=>view();
+async function boot(){
+  await idb;
+  const salt=await getMeta('salt');
+  if(!salt)return setup();
+  unlock();
+}
+function setup(){
+  head('Welcome');
+  $('#app').innerHTML=`<div class="card"><b>Set your passphrase</b><p class="note">Everything is encrypted on this device with this passphrase before it is saved or synced. Nobody can read your data without it, and it cannot be recovered if forgotten. Use the same passphrase on your other device.</p>
+  <label>Passphrase</label><input id="p1" type="password" autocomplete="new-password"><label>Repeat passphrase</label><input id="p2" type="password" autocomplete="new-password">
+  <p class="note" id="m"></p><div class="row"><button id="go">Continue</button></div></div>`;
+  $('#go').onclick=async()=>{const a=$('#p1').value;
+    if(a.length<10)return $('#m').textContent='Use at least 10 characters.';
+    if(a!==$('#p2').value)return $('#m').textContent='Passphrases do not match.';
+    $('#m').textContent='Preparing…';
+    let salt=null;
+    if(Drive.ready()){try{salt=await Drive.getSalt()}catch(e){}}  // existing account from other device
+    const existing=!!salt;if(!salt){salt=crypto.getRandomValues(new Uint8Array(16))}
+    KEY=await deriveKey(a,salt);
+    if(existing){ // verify against remote data
+      const l=await Drive.list();const probe=l.find(x=>x.id!=='salt');
+      if(probe){try{await open(await Drive.get(probe))}catch(e){KEY=null;return $('#m').textContent='That passphrase does not match your other device.'}}}
+    await setMeta('salt',b64e(salt));
+    await setMeta('check',b64e(await seal(enc.encode('ok'))));
+    if(!existing&&Drive.ready()){try{await Drive.putSalt(salt)}catch(e){}}
+    await loadAll();start()};
+}
+function unlock(){
+  head('Locked');
+  $('#app').innerHTML=`<div class="card"><label>Passphrase</label><input id="p" type="password" autocomplete="current-password"><p class="note" id="m"></p><div class="row"><button id="go">Unlock</button></div></div>`;
+  const go=async()=>{try{
+      KEY=await deriveKey($('#p').value,b64d(await getMeta('salt')));
+      await open(b64d(await getMeta('check')));
+    }catch(e){KEY=null;return $('#m').textContent='Wrong passphrase.'}
+    await loadAll();start()};
+  $('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()};$('#p').focus();
+}
+function start(){list();sync.start()}
+function lock(){KEY=null;mem={patients:{},visits:{},images:{}};clearInterval(sync.iv);$('#new').style.display='none';$('#menu').style.display='none';$('#st').textContent='';unlock()}
+
+// ===== UI =====
+function head(t,back){$('#title').textContent=t;$('#back').style.display=back?'':'none';$('#back').onclick=back||null;
+  $('#menu').style.display=KEY?'':'none'}
+$('#menu').onclick=()=>settings();
+function settings(){
+  head('Settings',()=>list());$('#new').style.display='none';view=settings;
+  getMeta('keepOrig').then(ko=>{
+  $('#app').innerHTML=`<div class="card"><label class="chk"><input type="checkbox" id="ko" ${ko?'checked':''}>Keep original quality for radiology images by default</label>
+  <p class="note">Off: images are resized (max 1600 px) and compressed, about 150 to 400 KB each. On: the original file is stored as is.</p></div>
+  <div class="card"><b>Google Drive sync</b><p class="note">${Drive.ready()?'Encrypted data syncs automatically to a hidden app folder in your Google Drive. Google only sees unreadable files.':'Not set up yet. Data stays on this device only.'}</p>
+  ${Drive.ready()?'<div class="row"><button id="gs">Connect / sync now</button></div>':''}</div>
+  <div class="card"><b>Backup</b><p class="note">Encrypted backup file. Needs your passphrase to open.</p><div class="row"><button class="ghost" id="exp">Download backup</button><button class="ghost" id="imp">Restore backup</button></div></div>
+  <div class="row"><button class="ghost" id="lk">Lock now</button></div>`;
+  $('#ko').onchange=e=>setMeta('keepOrig',e.target.checked);
+  if($('#gs'))$('#gs').onclick=()=>sync.run(true);
+  $('#lk').onclick=lock;$('#exp').onclick=backup;$('#imp').onclick=restore;});
+}
+function list(q=''){
+  view=()=>list(q);head('Patients');$('#new').style.display='';$('#new').textContent='+ New';$('#new').onclick=()=>editPatient();
+  const ps=Object.values(mem.patients).sort((a,b)=>b.u-a.u).filter(p=>p.name.toLowerCase().includes(q.toLowerCase()));
+  $('#app').innerHTML=`<input id="q" placeholder="Search patients" value="${esc(q)}">`+
+   (ps.map(p=>`<div class="card pt" data-id="${p.id}"><div><b>${esc(p.name)}</b><br><span>${p.age?esc(p.age)+' yrs':''}</span></div><span>›</span></div>`).join('')||'<div class="empty">No patients yet. Tap + New.</div>');
+  $('#q').oninput=e=>{const v=e.target.value;list(v);const i=$('#q');i.focus();i.setSelectionRange(v.length,v.length)};
+  document.querySelectorAll('.pt').forEach(el=>el.onclick=()=>patient(el.dataset.id));
+}
+function editPatient(p={}){
+  head(p.id?'Edit patient':'New patient',()=>p.id?patient(p.id):list());$('#new').style.display='none';view=()=>editPatient(p);
+  $('#app').innerHTML=`<label>Name</label><input id="n" value="${esc(p.name)}"><label>Age</label><input id="a" type="number" inputmode="numeric" value="${esc(p.age)}">
+  <div class="row" style="margin-top:20px"><button id="s">Save</button>${p.id?'<button class="danger" id="d">Delete patient</button>':''}</div>`;
+  $('#s').onclick=async()=>{const name=$('#n').value.trim();if(!name)return $('#n').focus();
+    const o={...p,id:p.id||uid(),name,age:$('#a').value};await save('patients',o);patient(o.id)};
+  if(p.id)$('#d').onclick=async()=>{if(!confirm('Delete this patient and all visits and images?'))return;
+    for(const v of Object.values(mem.visits).filter(v=>v.pid==p.id))await remove('visits',v.id);
+    for(const i of Object.values(mem.images).filter(i=>i.pid==p.id))await remove('images',i.id);
+    await remove('patients',p.id);list()};
+}
+function patient(id){
+  const p=mem.patients[id];if(!p)return list();view=()=>patient(id);
+  head(p.name,()=>list());$('#new').style.display='';$('#new').textContent='+ Visit';$('#new').onclick=()=>editVisit({pid:id});
+  const vs=Object.values(mem.visits).filter(v=>v.pid==id).sort((a,b)=>b.date-a.date);
+  const urls=[];
+  $('#app').innerHTML=`<div class="card pt"><div><b>${esc(p.name)}</b><br><span>${p.age?esc(p.age)+' yrs':''}</span></div><button class="ghost fit" id="ep">Edit</button></div>`+
+  (vs.map(v=>{const mi=Object.values(mem.images).filter(i=>i.vid==v.id);return `<div class="card visit"><div class="row"><div><h3>${fmt(v.date)}</h3></div><button class="ghost fit" data-e="${v.id}">Edit</button></div>
+   ${v.complaint?`<div class="tag">Complaint</div><p>${esc(v.complaint)}</p>`:''}
+   ${v.exam?`<div class="tag">Examination</div><p>${esc(v.exam)}</p>`:''}
+   ${v.radio?`<div class="tag">Radiology findings</div><p>${esc(v.radio)}</p>`:''}
+   <div class="imgs">${mi.map(i=>{const u=URL.createObjectURL(i.blob);urls.push(u);return `<div><img data-v="1" src="${u}"></div>`}).join('')}</div></div>`}).join('')||'<div class="empty">No visits yet. Tap + Visit.</div>');
+  $('#ep').onclick=()=>editPatient(p);
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>editVisit(vs.find(v=>v.id==b.dataset.e)));
+  document.querySelectorAll('img[data-v]').forEach(i=>i.onclick=()=>{const w=document.createElement('div');w.className='viewer';w.innerHTML=`<img src="${i.src}"><a href="${i.src}" download="radiology.jpg">Save image</a>`;w.onclick=e=>{if(e.target.tagName!=='A')w.remove()};document.body.append(w)});
+}
+async function shrink(file){
+  const bmp=await createImageBitmap(file).catch(()=>null);if(!bmp)return file;
+  const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.8));return b&&b.size<file.size?b:file;
+}
+async function editVisit(v){
+  const isNew=!v.id;v={date:Date.now(),...v};const id=v.id||uid();view=()=>{};
+  head(isNew?'New visit':'Edit visit',()=>patient(v.pid));$('#new').style.display='none';
+  let imgs=Object.values(mem.images).filter(i=>i.vid==id);const removed=[];
+  const dt=new Date(v.date-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+  const ko=await getMeta('keepOrig');
+  $('#app').innerHTML=`<label>Date</label><input id="dt" type="datetime-local" value="${dt}">
+  <label>Complaint</label><textarea id="c">${esc(v.complaint)}</textarea>
+  <label>Examination</label><textarea id="e">${esc(v.exam)}</textarea>
+  <label>Positive findings in radiology</label><textarea id="r">${esc(v.radio)}</textarea>
+  <label>Radiology images</label><input id="f" type="file" accept="image/*" multiple>
+  <label class="chk"><input type="checkbox" id="orig" ${ko?'checked':''}>Keep original quality (larger)</label>
+  <div class="imgs" id="g"></div>
+  <div class="row" style="margin-top:20px"><button id="s">Save</button>${isNew?'':'<button class="danger" id="d">Delete visit</button>'}</div>`;
+  const draw=()=>{$('#g').innerHTML=imgs.map((i,k)=>`<div><img src="${URL.createObjectURL(i.blob)}"><button data-k="${k}">✕</button></div>`).join('');
+    document.querySelectorAll('#g button').forEach(b=>b.onclick=()=>{const [i]=imgs.splice(+b.dataset.k,1);removed.push(i.id);draw()})};draw();
+  $('#f').onchange=async e=>{for(const f of e.target.files){const b=$('#orig').checked?f:await shrink(f);
+    imgs.push({id:uid(),vid:id,pid:v.pid,blob:b,mime:b.type||'image/jpeg',fresh:1})}e.target.value='';draw()};
+  $('#s').onclick=async()=>{
+    await save('visits',{id,pid:v.pid,date:new Date($('#dt').value).getTime()||Date.now(),complaint:$('#c').value,exam:$('#e').value,radio:$('#r').value});
+    for(const i of imgs)if(i.fresh){delete i.fresh;await save('images',i)}
+    for(const r of removed)await remove('images',r);
+    const p=mem.patients[v.pid];await save('patients',p);patient(v.pid)};
+  if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this visit?'))return;for(const i of imgs)await remove('images',i.id);await remove('visits',id);patient(v.pid)};
+}
+async function backup(){
+  const recs=await allRec();const parts=[];
+  for(const r of recs){const d=new Uint8Array(r.data);const h=enc.encode(JSON.stringify({id:r.id,type:r.type,u:r.u,len:d.length}));
+    const n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,h.length);parts.push(n,h,d)}
+  const meta=enc.encode(JSON.stringify({salt:await getMeta('salt'),check:await getMeta('check')}));const mn=new Uint8Array(4);new DataView(mn.buffer).setUint32(0,meta.length);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([mn,meta,...parts]));a.download='clinic-backup-'+new Date().toISOString().slice(0,10)+'.enc';a.click();
+}
+function restore(){
+  const f=document.createElement('input');f.type='file';
+  f.onchange=async()=>{const b=new Uint8Array(await f.files[0].arrayBuffer());let o=0;
+    const rd=()=>{const n=new DataView(b.buffer,b.byteOffset+o).getUint32(0);const h=b.slice(o+4,o+4+n);o+=4+n;return h};
+    const meta=JSON.parse(dec.decode(rd()));
+    if(meta.salt!==await getMeta('salt')){alert('This backup was made with a different passphrase or device set. Restore is only supported on a device using the same passphrase.');return}
+    while(o<b.length){const h=JSON.parse(dec.decode(rd()));const data=b.slice(o,o+h.len);o+=h.len;
+      const cur=await rq(st('rec').get(h.id));if(!cur||cur.u<h.u)await putRec({id:h.id,type:h.type,u:h.u,data,dirty:1})}
+    await loadAll();sync.soon();list()};f.click();
+}
+boot();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
