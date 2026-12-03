@@ -134,6 +134,13 @@ const sync={
     if(!interactive&&!await getMeta('gauth'))return;
     this.busy=true;this.setS('Syncing…');
     try{
+      if(!this.chk){
+        const ls=await getMeta('salt'),rs=await Drive.getSalt();
+        if(!rs)await Drive.putSalt(b64d(ls));
+        else if(b64e(rs)!==ls){this.busy=false;this.setS('Not linked to your other device');
+          if(!this.warned){this.warned=1;if(confirm('This device was set up separately from your other device, so their data cannot be shared.\n\nReset THIS device and link it to the data in your Google Drive? Anything saved only on this device will be erased.'))resetLocal()}
+          return}
+        this.chk=1}
       const remote=new Map((await Drive.list()).map(r=>[r.id,r]));
       let changed=false;
       for(const r of await allRec()){
@@ -146,7 +153,7 @@ const sync={
         if(!l||l.u<rm.u){const data=await Drive.get(rm);await putRec({id,type:rm.type,u:rm.u,data,dirty:0});changed=true}}
       if(changed){await loadAll();render()}
       this.setS('Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
-    }catch(e){this.setS('Sync paused')}
+    }catch(e){this.setS('Sync problem: '+(e&&e.message||'unknown'))}
     this.busy=false;
   },
   start(){this.run();clearInterval(this.iv);this.iv=setInterval(()=>this.run(),30000)}
@@ -157,6 +164,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync.run()
 // ===== Unlock / setup =====
 let view=()=>{};
 const render=()=>view();
+if(GOOGLE_CLIENT_ID){const g=document.createElement('script');g.src='https://accounts.google.com/gsi/client';document.head.append(g)}
 async function boot(){
   await idb;
   const salt=await getMeta('salt');
@@ -173,7 +181,11 @@ function setup(){
     if(a!==$('#p2').value)return $('#m').textContent='Passphrases do not match.';
     $('#m').textContent='Preparing…';
     let salt=null;
-    if(Drive.ready()){try{salt=await Drive.getSalt()}catch(e){}}  // existing account from other device
+    if(Drive.ready()){
+      $('#m').textContent='Connecting to Google Drive… approve the Google window.';
+      try{await Drive.token(true);salt=await Drive.getSalt()}
+      catch(e){return $('#m').textContent='Could not connect to Google Drive ('+(e&&e.message||'cancelled')+'). Sign in with the same Google account on every device, then tap Continue again.'}
+    }  // existing account from other device
     const existing=!!salt;if(!salt){salt=crypto.getRandomValues(new Uint8Array(16))}
     KEY=await deriveKey(a,salt);
     if(existing){ // verify against remote data
@@ -186,7 +198,8 @@ function setup(){
 }
 function unlock(){
   head('Locked');
-  $('#app').innerHTML=`<div class="card"><label>Passphrase</label><input id="p" type="password" autocomplete="current-password"><p class="note" id="m"></p><div class="row"><button id="go">Unlock</button></div></div>`;
+  $('#app').innerHTML=`<div class="card"><label>Passphrase</label><input id="p" type="password" autocomplete="current-password"><p class="note" id="m"></p><div class="row"><button id="go">Unlock</button><button class="ghost" id="rs">Reset this device</button></div></div>`;
+  $('#rs').onclick=()=>{if(confirm('Erase the data stored on THIS device and start over? Data already synced to Google Drive is not touched.'))resetLocal()};
   const go=async()=>{try{
       KEY=await deriveKey($('#p').value,b64d(await getMeta('salt')));
       await open(b64d(await getMeta('check')));
@@ -194,6 +207,7 @@ function unlock(){
     await loadAll();start()};
   $('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()};$('#p').focus();
 }
+function resetLocal(){try{db.close()}catch(e){}indexedDB.deleteDatabase('clinic2').onsuccess=()=>location.reload();}
 function start(){list();sync.start()}
 function lock(){KEY=null;mem={patients:{},visits:{},images:{}};clearInterval(sync.iv);$('#new').style.display='none';$('#menu').style.display='none';$('#st').textContent='';unlock()}
 
