@@ -177,7 +177,7 @@ async function boot(){
 }
 function setup(){
   if(Drive.ready()&&!Drive.valid()){head('Welcome');const e=sessionStorage.getItem('gerr');sessionStorage.removeItem('gerr');
-    $('#app').innerHTML=`<div class="card"><b>Step 1: connect Google Drive</b><p class="note">This links your devices. Sign in with the same Google account on every device. Google may say the app is not verified: tap Advanced, then continue. Your data stays encrypted and unreadable to Google.</p><p class="note" id="m">${e?'Google sign-in did not complete ('+esc(e)+'). Try again.':''}</p><div class="row"><button id="gc">Connect Google Drive</button></div></div>`;
+    $('#app').innerHTML=`<div class="card"><b>Step 1: connect Google Drive</b> <span class="note">(v3)</span><p class="note">This links your devices. Sign in with the same Google account on every device. Google may say the app is not verified: tap Advanced, then continue. Your data stays encrypted and unreadable to Google.</p><p class="note" id="m">${e?'Google sign-in did not complete ('+esc(e)+'). Try again.':''}</p><div class="row"><button id="gc">Connect Google Drive</button></div></div>`;
     $('#gc').onclick=()=>Drive.token(true);return}
   sessionStorage.removeItem('gjust');
   head('Welcome');
