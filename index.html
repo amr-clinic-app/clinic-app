@@ -290,8 +290,9 @@ async function boot(){
 function welcome(){
   gate(`<div class="card"><h2>Welcome</h2><p class="note">Your records are encrypted on your device before they are saved or synced. Nobody else can read them, including the sync server.</p>
   <div class="row" style="margin-top:14px"><button class="grow" id="a">This is my first device</button></div>
-  <div class="row" style="margin-top:10px"><button class="ghost grow" id="b">I already use Clinic on another device</button></div></div>`);
-  $('#a').onclick=setupNew;$('#b').onclick=join;
+  <div class="row" style="margin-top:10px"><button class="ghost grow" id="b">I already use Clinic on another device</button></div>
+  <p class="note"><button class="link" id="rb">Restore from a backup file</button></p></div>`);
+  $('#rb').onclick=restoreBackup;$('#a').onclick=setupNew;$('#b').onclick=join;
 }
 function setupNew(){
   gate(`<div class="card"><h2>Create your passphrase</h2><p class="note">This unlocks your records on every device. You will get a recovery code next, in case you forget it.</p>
@@ -365,6 +366,26 @@ function recover(back){
       if(old&&old.v!==ptr.v){await rq(st('rec','readwrite').clear());await delMeta('cur')}
       if(old&&old.pid&&old.pid!==p.id)await ptrDel('p',old.pid);
       await setMeta('vault',{v:ptr.v,pid:p.id,rid:c.id,w:nw});await setKey(b64d(ptr.k));VID=ptr.v;enter();
+    }catch(x){fail(netMsg(x))}};
+}
+
+function restoreBackup(){
+  gate(`<div class="card"><h2>Restore from backup</h2><p class="note">Use this only if your records are gone from the sync server. Any other device already using Clinic must be cleared and connected again afterwards.</p>
+  <label>Backup file</label><input id="bf" type="file"><label>Passphrase you used when you made the backup</label><input id="p" type="password" autocomplete="current-password">
+  <p class="err" id="m"></p><div class="row"><button class="grow" id="go">Restore</button></div><p class="note"><button class="link" id="bk">Back</button></p></div>`);
+  $('#bk').onclick=welcome;
+  $('#go').onclick=async()=>{const fail=m=>{$('#go').disabled=false;$('#go').textContent='Restore';$('#m').textContent=m};
+    const file=$('#bf').files[0],a=$('#p').value;if(!file||!a)return $('#m').textContent='Choose the backup file and type the passphrase.';
+    $('#go').disabled=true;$('#go').textContent='Restoring…';$('#m').textContent='';
+    let f,K;try{f=JSON.parse(await file.text());if(f.app!=='clinic-backup'||!Array.isArray(f.recs))throw 0}catch(e){return fail('That is not a Clinic backup file.')}
+    const p=await dPass(a);try{K=b64d((await unwrapPtr(p.key,f.bw)).k)}catch(e){return fail('That passphrase does not open this backup.')}
+    try{
+      await setKey(K);const V=hex(crypto.getRandomValues(new Uint8Array(16))),code=newCode();const c=await dCode(code);
+      const w=await wrapPtr(p.key,{k:b64e(K),v:V,r:c.id});
+      await ptrPut('p',p.id,w);await ptrPut('rc',c.id,await wrapPtr(c.key,{k:b64e(K),v:V}));
+      showCode(code,async()=>{await rq(st('rec','readwrite').clear());await delMeta('cur');
+        for(const r of f.recs)await putRec({id:r.id,type:r.type,u:r.u,data:b64d(r.d),dirty:1});
+        await setMeta('vault',{v:V,pid:p.id,rid:c.id,w});VID=V;await loadAll();enter()});
     }catch(x){fail(netMsg(x))}};
 }
 // ---------- app shell and screens ----------
@@ -546,7 +567,14 @@ async function settings(){
   <div class="card"><b>Prescription header</b><p class="note">Printed at the top of each prescription (doctor name, clinic, phone).</p><textarea id="cn" style="min-height:70px">${esc(cn)}</textarea></div>
   <div class="card"><b>Security</b><p class="note">Your passphrase and recovery code work on every device.</p>
   <div class="row">${bioOK()?`<button class="ghost sm" id="bio">${bio?'Turn off fingerprint unlock':'Turn on fingerprint unlock (this device)'}</button>`:''}<button class="ghost sm" id="cpw">Change passphrase</button><button class="ghost sm" id="nrc">New recovery code</button></div></div>
+  <div class="card"><b>Backup</b><p class="note">Download an encrypted copy of all your records to keep on a drive or email to yourself. It is unreadable without your passphrase, and can be restored from the first screen of the app.</p><button class="ghost sm" id="bkp">Download backup</button><p class="err" id="bm"></p></div>
   <div class="row"><button class="ghost" id="lk">Lock now</button></div>`;wireBack();
+  $('#bkp').onclick=async()=>{const a=prompt('Type your passphrase to create the backup:');if(!a)return;const vault=await getMeta('vault');
+    try{const p=await dPass(a);if(p.id!==vault.pid){$('#bm').textContent='That passphrase is not right.';return}
+      const recs=(await allRec()).map(r=>({id:r.id,type:r.type,u:r.u,d:b64e(r.data)}));
+      const f={app:'clinic-backup',v:1,made:new Date().toISOString(),n:recs.length,bw:await wrapPtr(p.key,{k:b64e(KRAW)}),recs};
+      const a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([JSON.stringify(f)],{type:'application/json'}));a2.download='clinic-backup-'+f.made.slice(0,10)+'.clinicbackup';document.body.append(a2);a2.click();a2.remove();
+      $('#bm').style.color='var(--acc)';$('#bm').textContent='Backup saved ('+recs.length+' records). Keep the file somewhere safe.'}catch(x){$('#bm').textContent='Could not create backup: '+(x&&x.message||'error')}};
   $('#cn').oninput=e=>setMeta('clinicName',e.target.value);$('#sn').onclick=()=>{sync.run();$('#ss').textContent='Syncing…'};
   $('#cpw').onclick=()=>go({n:'sec',k:'pass'});$('#nrc').onclick=()=>go({n:'sec',k:'code'});$('#lk').onclick=lock;
   if($('#bio'))$('#bio').onclick=async()=>{try{if(bio){await delMeta('bio');alert('Fingerprint unlock is off.')}else{await bioEnable();alert('Fingerprint unlock is on for this device. Your passphrase and recovery code still work.')}}catch(x){alert('Could not change fingerprint unlock: '+(x&&x.message||'cancelled'))}settings()};
