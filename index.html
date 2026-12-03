@@ -5,469 +5,566 @@
 <link rel="manifest" href="manifest.json">
 <title>Clinic</title>
 <style>
-:root{--bg:#f6f5f2;--card:#fff;--ink:#1d2433;--mute:#7a8191;--acc:#1f4e5f;--line:#e6e3dc}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{background:var(--acc);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
-header h1{font-size:18px;margin:0;font-weight:600;flex:1;letter-spacing:.3px}
-button{font:inherit;border:0;border-radius:10px;padding:10px 16px;background:var(--acc);color:#fff;cursor:pointer}
-button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}
-header button{background:rgba(255,255,255,.18)}
-button.danger{background:#fff;color:#a33;border:1px solid #e3c4c4}
-main{max-width:820px;margin:0 auto;padding:16px}
-input,textarea,select{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
-textarea{min-height:90px;resize:vertical}
-label{display:block;font-size:12px;color:var(--mute);margin:14px 0 5px;text-transform:uppercase;letter-spacing:.6px}
-label.chk{display:flex;gap:8px;align-items:center;text-transform:none;font-size:14px;color:var(--ink);letter-spacing:0}
-label.chk input{width:auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0}
-.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.row>.fit{flex:none}
-.pt{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
-.pt b{font-size:16px}.pt span{color:var(--mute);font-size:13px}
-.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:8px}
-.imgs div{position:relative}.imgs img{width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
-.imgs button{position:absolute;top:4px;right:4px;padding:2px 8px;background:rgba(0,0,0,.55)}
-.visit h3{margin:0 0 2px;font-size:15px}
-.visit p{white-space:pre-wrap;margin:6px 0}
-.tag{font-size:11px;color:var(--acc);text-transform:uppercase;letter-spacing:.5px}
-.empty{text-align:center;color:var(--mute);padding:40px 0}
-.note{color:var(--mute);font-size:13px;line-height:1.5}
-#st{font-size:12px;opacity:.85}
-.viewer{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9;gap:10px}
-.viewer img{max-width:96%;max-height:88%}
-.viewer a{color:#fff}
-.tabs{display:flex;gap:8px;margin:2px 0 8px}.tabs button{flex:1}.tabs button.on{background:var(--acc);color:#fff;border:1px solid var(--acc)}
-.sec{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 4px}.sec b{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
-.sec button{padding:6px 12px}
-.mini{font-size:14px;margin:3px 0}.mute{color:var(--mute);font-size:13px}
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d2433;--mute:#7a8191;--acc:#1f4e5f;--acc2:#2b6679;--tint:#e6eef0;--line:#e6e3dc;--side:#fbfaf8;--serif:'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,'Noto Serif',serif;--sh:0 1px 2px rgba(29,36,51,.04),0 8px 24px -12px rgba(29,36,51,.12)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}body{margin:0;font:15px/1.5 -apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:.2px}
+button{font:inherit;border:0;border-radius:999px;padding:10px 20px;background:var(--acc);color:#fff;cursor:pointer;transition:background .15s,transform .05s}
+button:active{transform:scale(.98)}button:hover{background:var(--acc2)}
+button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}button.ghost:hover{background:var(--tint)}
+button.danger{background:transparent;color:#a33;border:1px solid #e8cfcf}button.danger:hover{background:#fbf0f0}
+button.sm{padding:6px 14px;font-size:13px}
+button.link{background:none;color:var(--acc);padding:0;border-radius:0;text-decoration:underline;text-underline-offset:3px}
+input,textarea,select{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);outline:none;transition:border .15s,box-shadow .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--tint)}
+textarea{min-height:92px;resize:vertical}
+label{display:block;font-size:11px;color:var(--mute);margin:18px 0 6px;text-transform:uppercase;letter-spacing:1.1px;font-weight:600}
+label.chk{display:flex;gap:8px;align-items:center;text-transform:none;font-size:14px;color:var(--ink);letter-spacing:0;font-weight:400}label.chk input{width:auto}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1}
+.note{color:var(--mute);font-size:13px;line-height:1.55}
+.err{color:#a33;font-size:14px;margin:10px 0 0;min-height:1em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:12px 0;box-shadow:var(--sh)}
+/* lock / setup screens */
+#gate{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(1200px 500px at 50% -10%,#e9f0f2,transparent),var(--bg)}
+#gate .box{width:100%;max-width:430px}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{width:38px;height:38px;border-radius:12px;background:var(--acc);display:grid;place-items:center;flex:none}
+.mark svg{width:20px;height:20px}
+.brand b{font-family:var(--serif);font-size:23px;font-weight:500;letter-spacing:.6px;display:block;line-height:1.1}
+.brand small{display:block;color:var(--mute);font-size:11px;letter-spacing:1.6px;text-transform:uppercase}
+#gate .brand{justify-content:center;margin-bottom:26px}
+#gate h2{font-size:26px;margin-bottom:6px}
+.code{font:600 21px/1.7 ui-monospace,Menlo,monospace;letter-spacing:1.5px;text-align:center;margin:16px 0;user-select:all;background:var(--tint);border-radius:14px;padding:14px 8px;color:var(--acc)}
+/* shell */
+#shell{display:grid;grid-template-columns:350px 1fr;height:100dvh}
+aside{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
+.ahead{padding:22px 20px 10px}
+.ahead .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#chip{font-size:11px;color:var(--mute);display:flex;align-items:center;gap:6px;cursor:pointer;letter-spacing:.3px}
+#chip i{width:7px;height:7px;border-radius:50%;background:#9bb5bd;display:inline-block}
+#chip.ok i{background:#4f9a7b}#chip.busy i{background:#d4a64a}#chip.off i{background:#c76a6a}
+.seg{display:flex;background:var(--tint);border-radius:999px;padding:3px;margin:16px 0 12px}
+.seg button{flex:1;background:transparent;color:var(--acc);padding:7px 10px;font-size:13px;font-weight:500}
+.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(29,36,51,.12)}
+.search{position:relative}.search input{padding-left:38px;background:#fff;border-radius:999px}
+.search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:16px;height:16px;stroke:var(--mute);fill:none;stroke-width:2}
+#plist{overflow:auto;flex:1;padding:6px 10px 90px}
+.pr{display:flex;align-items:center;gap:13px;padding:11px 12px;border-radius:14px;cursor:pointer}
+.pr:hover{background:#f1efea}.pr.on{background:var(--tint)}
+.av{width:42px;height:42px;border-radius:50%;background:var(--tint);color:var(--acc);display:grid;place-items:center;font-family:var(--serif);font-size:19px;flex:none}
+.pr.on .av{background:var(--acc);color:#fff}
+.pr b{font-family:var(--serif);font-weight:500;font-size:17px;display:block;line-height:1.2}
+.pr span{color:var(--mute);font-size:12.5px}
+.sub{font-size:11px;text-transform:uppercase;letter-spacing:1.3px;color:var(--mute);font-weight:600;margin:16px 14px 4px}
+.afoot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+#pane{overflow:auto;min-width:0;padding:38px 48px 80px}
+.wrap{max-width:740px;margin:0 auto}
+.crumb{display:none;margin-bottom:10px}
+.hero{display:flex;align-items:center;gap:18px;margin-bottom:8px}
+.hero .av{width:68px;height:68px;font-size:30px;background:var(--acc);color:#fff}
+.hero h1{font-size:34px;line-height:1.1}.hero .age{color:var(--mute)}
+.actions{display:flex;gap:10px;margin:18px 0 6px;flex-wrap:wrap}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:34px 2px 8px;gap:10px}
+.sec b{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--mute);font-weight:600}
+.tl{position:relative;padding-left:22px}
+.tl:before{content:'';position:absolute;left:5px;top:10px;bottom:10px;width:1px;background:var(--line)}
+.tl .card{position:relative}.tl .card:before{content:'';position:absolute;left:-22px;top:26px;width:11px;height:11px;border-radius:50%;background:var(--bg);border:2px solid var(--acc)}
+.vh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.vh h3{font-size:20px}
+.tag{font-size:10.5px;color:var(--acc);text-transform:uppercase;letter-spacing:1.3px;font-weight:700;margin:14px 0 2px}
+.txt{white-space:pre-wrap;margin:0}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:12px}
+.imgs div{position:relative}.imgs img{width:100%;height:112px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:pointer}
+.imgs button{position:absolute;top:5px;right:5px;padding:2px 9px;background:rgba(0,0,0,.55);border-radius:99px}
+.empty{text-align:center;color:var(--mute);padding:34px 10px;font-family:var(--serif);font-size:17px}
+.mini{margin:3px 0}.mute{color:var(--mute);font-size:13px}
 .st-done{opacity:.6}.st-cancelled{opacity:.5;text-decoration:line-through}
-.med{display:grid;grid-template-columns:1fr 1fr;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0;background:#fcfbf9}
-.med input:first-child{grid-column:1/3}.med button{grid-column:1/3;padding:5px}
-.rxview{position:fixed;inset:0;background:#fff;color:#000;z-index:20;overflow:auto;padding:22px}
-.rxview .pg{max-width:680px;margin:0 auto}
-.rxview h2{margin:0 0 2px}.rxview .hd{border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:14px;white-space:pre-wrap}
-.rxview ol{padding-left:20px}.rxview li{margin:8px 0}
-.rxview .sig{margin-top:60px;border-top:1px solid #000;width:200px;padding-top:4px;font-size:13px}
+.med{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0;background:#fcfbf9}
+.med input:first-child{grid-column:1/3}.med button{grid-column:1/3}
+.list-card{cursor:pointer;padding:16px 20px}.list-card:hover{border-color:#cfd9dc}
+.ph{font-family:var(--serif);font-size:30px;margin-bottom:4px}
+.viewer{position:fixed;inset:0;background:rgba(15,20,28,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;gap:14px}
+.viewer img{max-width:96%;max-height:86%;border-radius:8px}.viewer a{color:#fff}
+.rxview{position:fixed;inset:0;background:#fff;color:#000;z-index:40;overflow:auto;padding:22px}
+.rxview .pg{max-width:680px;margin:0 auto;font-family:var(--serif)}
+.rxview h2{margin:0 0 2px}.rxview .hd{border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:14px;white-space:pre-wrap;font-size:18px}
+.rxview ol{padding-left:20px}.rxview li{margin:8px 0}.rxview .sig{margin-top:60px;border-top:1px solid #000;width:200px;padding-top:4px;font-size:13px}
+#tabbar{display:none}
+#fab{display:none}
+#errbar{position:fixed;left:0;right:0;top:0;background:#8f2a2a;color:#fff;padding:10px 14px;font-size:13px;z-index:99;display:none}
 @media print{body>*:not(.rxview){display:none!important}.rxview{position:static;overflow:visible}.noprint{display:none!important}}
+@media(max-width:859px){
+ #shell{grid-template-columns:1fr;height:100dvh}
+ body.m-detail aside{display:none}body:not(.m-detail) #pane{display:none}
+ aside{padding-bottom:70px}
+ #pane{padding:18px 18px 110px}
+ .crumb{display:block}
+ .hero h1{font-size:28px}.hero .av{width:58px;height:58px;font-size:26px}
+ .afoot{display:none}
+ #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;background:rgba(251,250,248,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:20}
+ body.m-detail #tabbar{display:none}
+ #tabbar button{flex:1;background:none;color:var(--mute);border-radius:12px;padding:8px 4px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:3px}
+ #tabbar button.on{color:var(--acc)}#tabbar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
+ #fab{display:grid;position:fixed;right:18px;bottom:84px;width:56px;height:56px;border-radius:50%;padding:0;place-items:center;font-size:28px;box-shadow:0 10px 24px -6px rgba(31,78,95,.55);z-index:21}
+ body.m-detail #fab{display:none}
+ .ahead{padding-top:calc(18px + env(safe-area-inset-top))}
+}
 </style></head><body>
-<header><button id="back" style="display:none">‹</button><h1 id="title">Clinic</h1><span id="st"></span><button id="new" style="display:none">+ New</button><button id="menu" style="display:none">⋯</button></header>
-<main id="app"></main>
+<div id="errbar"></div>
+<div id="gate"><div class="box" id="gbox"></div></div>
+<div id="shell" style="display:none">
+ <aside>
+  <div class="ahead">
+   <div class="top"><div class="brand"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div><div><b>Clinic</b><small>Patient records</small></div></div><div id="chip"><i></i><span>…</span></div></div>
+   <div class="seg"><button id="s1" class="on">Patients</button><button id="s2">Appointments</button></div>
+   <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="Search patients"></div>
+  </div>
+  <div id="plist"></div>
+  <div class="afoot"><button class="sm" id="addb">+ New patient</button><button class="ghost sm" id="gear">Settings</button></div>
+ </aside>
+ <main id="pane"><div class="wrap" id="wrap"></div></main>
+</div>
+<button id="fab">+</button>
+<nav id="tabbar"><button id="t1" class="on"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c2 .7 3.2 2.3 3.5 5.2"/></svg>Patients</button><button id="t2"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</button><button id="t3"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.3l2-1.5-2-3.4-2.3.9a7 7 0 00-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 00-2.2 1.3l-2.3-.9-2 3.4 2 1.5A7 7 0 005 12a7 7 0 00.1 1.3l-2 1.5 2 3.4 2.3-.9c.7.6 1.4 1 2.2 1.3L10 21h4l.4-2.4c.8-.3 1.5-.7 2.2-1.3l2.3.9 2-3.4-2-1.5c.1-.4.1-.9.1-1.3z"/></svg>Settings</button></nav>
 <script>
-// ===== Settings =====
-// Google OAuth client ID (public identifier, safe to ship). Filled in once created.
-const GOOGLE_CLIENT_ID = '367015803809-222lngmbqgmcv0vjm64njbfh7djloav3.apps.googleusercontent.com';
-const $=s=>document.querySelector(s);
+'use strict';
+const PROJECT='clinic-sync-516513',APIKEY='AIzaSyAiDhaoLsPB92ljQMHp56E30MWbO5R9k0I';
+const FS=`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Date.now().toString(36)+crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
 const fmt=t=>new Date(t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+const fmtD=t=>new Date(t).toLocaleDateString([], {dateStyle:'medium'});
+const dtl=ms=>new Date(ms-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
 const enc=new TextEncoder(),dec=new TextDecoder();
-const b64e=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+const b64e=u=>{u=new Uint8Array(u);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function showErr(m){const e=$('#errbar');e.textContent='Problem: '+m+'  (tap to dismiss)';e.style.display='block';e.onclick=()=>e.style.display='none'}
+window.addEventListener('error',e=>showErr(e.message||'error'));
+window.addEventListener('unhandledrejection',e=>showErr((e.reason&&e.reason.message)||String(e.reason)));
 
-// ===== Local encrypted store (IndexedDB) =====
-let db,KEY,mem={patients:{},visits:{},images:{},rx:{},appts:{}};
-const idb=new Promise((res,rej)=>{const o=indexedDB.open('clinic3',1);
+// ---------- local store (IndexedDB) ----------
+let db,KEY=null,KRAW=null,VID=null,mem={};
+const TYPES=['patients','visits','images','rx','appts'];
+const emptyMem=()=>{mem={};TYPES.forEach(t=>mem[t]={})};emptyMem();
+const idb=new Promise((res,rej)=>{const o=indexedDB.open('clinic4',1);
   o.onupgradeneeded=e=>{e.target.result.createObjectStore('rec',{keyPath:'id'});e.target.result.createObjectStore('meta',{keyPath:'k'})};
-  o.onsuccess=e=>{db=e.target.result;res()};o.onerror=rej});
+  o.onsuccess=e=>{db=e.target.result;res()};o.onerror=()=>rej(new Error('Local storage is blocked in this browser.'))});
 const st=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
 const rq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const getMeta=k=>rq(st('meta').get(k)).then(x=>x&&x.v);
 const setMeta=(k,v)=>rq(st('meta','readwrite').put({k,v}));
+const delMeta=k=>rq(st('meta','readwrite').delete(k));
 const allRec=()=>rq(st('rec').getAll());
+const getRec=id=>rq(st('rec').get(id));
 const putRec=r=>rq(st('rec','readwrite').put(r));
 
-// ===== Crypto =====
-async function deriveKey(pass,salt){
-  const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+// ---------- crypto ----------
+async function derive(secret,salt){
+  const base=await crypto.subtle.importKey('raw',enc.encode(secret),'PBKDF2',false,['deriveBits']);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:300000,hash:'SHA-256'},base,512));
+  return {id:hex(bits.slice(0,32)),key:await crypto.subtle.importKey('raw',bits.slice(32),'AES-GCM',false,['encrypt','decrypt'])};
 }
-async function aesEnc(k,bytes){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,bytes));const o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return o}
-async function aesDec(k,bytes){const b=new Uint8Array(bytes);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)))}
-const seal=b=>aesEnc(KEY,b),open=b=>aesDec(KEY,b);
+const normPass=p=>String(p).normalize('NFC');
 const b32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const newCode=()=>{const r=crypto.getRandomValues(new Uint8Array(24));let t='';for(const x of r)t+=b32[x%32];return t.match(/.{4}/g).join('-')};
 const normCode=c=>String(c).toUpperCase().replace(/[^A-Z2-7]/g,'');
-const rand16=()=>b64e(crypto.getRandomValues(new Uint8Array(16)));
-async function makeKeyring(dek,pass,code,id,u){const sp=rand16(),sr=rand16();
-  return {v:4,id,u,sp,wp:b64e(await aesEnc(await deriveKey(pass,b64d(sp)),dek)),sr,wr:b64e(await aesEnc(await deriveKey(normCode(code),b64d(sr)),dek))}}
-async function openKeyring(kr,secret,which){const r=which==='r';
-  return aesDec(await deriveKey(r?normCode(secret):secret,b64d(r?kr.sr:kr.sp)),b64d(r?kr.wr:kr.wp))}
-let DEKRAW=null;
-const useDek=async d=>{DEKRAW=d;KEY=await crypto.subtle.importKey('raw',d,'AES-GCM',false,['encrypt','decrypt'])};
-async function rewrapPass(kr,dek,pass){const sp=rand16();return {...kr,u:Date.now(),sp,wp:b64e(await aesEnc(await deriveKey(pass,b64d(sp)),dek))}}
-async function saveKeyring(k){await setMeta('keyring',k);sync.chk=0;if(Drive.ready()&&Drive.valid()){try{await Drive.putKeyring(k)}catch(e){}}}
+const dPass=p=>derive(normPass(p),'clinic-app/passphrase/v1');
+const dCode=c=>derive(normCode(c),'clinic-app/recovery/v1');
+async function aesEnc(k,bytes){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,bytes));const o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return o}
+async function aesDec(k,bytes){const b=new Uint8Array(bytes);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)))}
+const wrapPtr=async(key,o)=>b64e(await aesEnc(key,enc.encode(JSON.stringify(o))));
+const unwrapPtr=async(key,w)=>JSON.parse(dec.decode(await aesDec(key,b64d(w))));
+const setKey=async k=>{KRAW=k;KEY=await crypto.subtle.importKey('raw',k,'AES-GCM',false,['encrypt','decrypt'])};
+const seal=b=>aesEnc(KEY,b),open=b=>aesDec(KEY,b);
+async function packRec(obj,blob){const h=enc.encode(JSON.stringify(obj));const bb=blob?new Uint8Array(await blob.arrayBuffer()):new Uint8Array(0);
+  const out=new Uint8Array(4+h.length+bb.length);new DataView(out.buffer).setUint32(0,h.length);out.set(h,4);out.set(bb,4+h.length);return seal(out)}
+async function unpackRec(bytes){const p=await open(bytes);const n=new DataView(p.buffer,p.byteOffset).getUint32(0);
+  const obj=JSON.parse(dec.decode(p.slice(4,4+n)));const rest=p.slice(4+n);
+  if(obj.type==='images'&&!obj.del)obj.blob=new Blob([rest],{type:obj.mime||'image/jpeg'});return obj}
+let HLC=0;const tick=()=>{HLC=Math.max(Date.now(),HLC+1);return HLC};
+async function save(type,obj){obj.u=tick();obj.type=type;mem[type][obj.id]=obj;
+  const {blob,...meta}=obj;await putRec({id:obj.id,type,u:obj.u,data:await packRec(meta,blob),dirty:1});sync.soon()}
+async function remove(type,id){const u=tick();delete mem[type][id];
+  await putRec({id,type,u,data:await packRec({id,type,u,del:1}),dirty:1});sync.soon()}
+async function loadAll(){emptyMem();for(const r of await allRec()){if(!mem[r.type])continue;try{const o=await unpackRec(r.data);HLC=Math.max(HLC,r.u||0);if(!o.del)mem[r.type][r.id]=o}catch(e){}}}
+
+// ---------- fingerprint (WebAuthn PRF), per device ----------
 const bioOK=()=>!!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create);
 const bioKey=o=>crypto.subtle.importKey('raw',o,'AES-GCM',false,['encrypt','decrypt']);
 async function bioEval(id,salt){
   const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,allowCredentials:[{type:'public-key',id}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
   const r=a.getClientExtensionResults().prf;if(!r||!r.results||!r.results.first)throw new Error('This phone did not return the key.');return new Uint8Array(r.results.first)}
 async function bioEnable(){
-  if(!bioOK()||!DEKRAW)throw new Error('This browser cannot do fingerprint unlock.');
+  if(!bioOK()||!KRAW)throw new Error('This browser cannot do fingerprint unlock.');
   const salt=crypto.getRandomValues(new Uint8Array(32));
   const c=await navigator.credentials.create({publicKey:{rp:{name:'Clinic',id:location.hostname},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'clinic',displayName:'Clinic'},challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000,extensions:{prf:{}}}});
   const x=c.getClientExtensionResults();
   if(!x.prf||!x.prf.enabled)throw new Error('This phone or browser does not support fingerprint unlock for this app.');
   const id=new Uint8Array(c.rawId);const out=await bioEval(id,salt);
-  await setMeta('bio',{id:b64e(id),salt:b64e(salt),w:b64e(await aesEnc(await bioKey(out),DEKRAW))})}
+  await setMeta('bio',{id:b64e(id),salt:b64e(salt),w:b64e(await aesEnc(await bioKey(out),KRAW))})}
 async function bioUnlock(){const b=await getMeta('bio');const out=await bioEval(b64d(b.id),b64d(b.salt));return aesDec(await bioKey(out),b64d(b.w))}
-// record payload: JSON header line + optional binary. Format: 4-byte header length, header JSON, blob bytes
-async function packRec(obj,blob){const h=enc.encode(JSON.stringify(obj));const bb=blob?new Uint8Array(await blob.arrayBuffer()):new Uint8Array(0);
-  const out=new Uint8Array(4+h.length+bb.length);new DataView(out.buffer).setUint32(0,h.length);out.set(h,4);out.set(bb,4+h.length);return seal(out)}
-async function unpackRec(bytes){const p=await open(bytes);const n=new DataView(p.buffer,p.byteOffset).getUint32(0);
-  const obj=JSON.parse(dec.decode(p.slice(4,4+n)));const rest=p.slice(4+n);
-  if(obj.type==='images'&&!obj.del)obj.blob=new Blob([rest],{type:obj.mime||'image/jpeg'});return obj}
 
-// Save a record: encrypt, store locally, push to sync
-async function save(type,obj){
-  obj.u=Date.now();obj.type=type;mem[type][obj.id]=obj;
-  const {blob,...meta}=obj;
-  const bytes=await packRec(meta,blob);
-  await putRec({id:obj.id,type,u:obj.u,data:bytes,dirty:1});
-  sync.soon();
+// ---------- Firestore REST (ciphertext only) ----------
+let AUTH=null;
+async function getTok(force){
+  if(!AUTH)AUTH=await getMeta('auth');
+  if(!force&&AUTH&&AUTH.exp>Date.now()+90000)return AUTH.id;
+  let r;
+  if(AUTH&&AUTH.rt){
+    try{const x=await fetch('https://securetoken.googleapis.com/v1/token?key='+APIKEY,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(AUTH.rt)});
+      if(x.ok){const j=await x.json();r={id:j.id_token,rt:j.refresh_token,exp:Date.now()+(+j.expires_in)*1000}}}catch(e){throw new Error('offline')}
+  }
+  if(!r){let x;try{x=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+APIKEY,{method:'POST',headers:{'content-type':'application/json'},body:'{"returnSecureToken":true}'})}catch(e){throw new Error('offline')}
+    if(!x.ok)throw new Error('Sync sign-in failed ('+x.status+')');const j=await x.json();r={id:j.idToken,rt:j.refreshToken,exp:Date.now()+(+j.expiresIn)*1000}}
+  AUTH=r;await setMeta('auth',r);return r.id;
 }
-async function remove(type,id){
-  const u=Date.now();delete mem[type][id];
-  await putRec({id,type,u,data:await packRec({id,type,u,del:1}),dirty:1});sync.soon();
+async function api(method,path,body,tries=0){
+  const tok=await getTok(tries>0);
+  let x;try{x=await fetch((path.startsWith('http')?'':FS)+path,{method,headers:{authorization:'Bearer '+tok,'content-type':'application/json'},body:body?JSON.stringify(body):undefined})}catch(e){throw new Error('offline')}
+  if((x.status===401||x.status===403)&&tries<1){return api(method,path,body,tries+1)}
+  if(x.status===404)return null;
+  if(!x.ok){let m='';try{m=(await x.json()).error.message}catch(e){}throw new Error('Server '+x.status+' '+m)}
+  return x.json();
 }
-async function loadAll(){
-  mem={patients:{},visits:{},images:{},rx:{},appts:{}};
-  for(const r of await allRec()){if(!mem[r.type])continue;const o=await unpackRec(r.data);if(!o.del)mem[r.type][r.id]=o}
-}
+const ptrGet=async(col,id)=>{const d=await api('GET',`/${col}/${id}`);return d&&d.fields&&d.fields.w?d.fields.w.stringValue:null};
+const ptrPut=(col,id,w)=>api('PATCH',`/${col}/${id}`,{fields:{w:{stringValue:w}}});
+const ptrDel=async(col,id)=>{try{await api('DELETE',`/${col}/${id}`)}catch(e){}};
 
-// ===== Sync (Google Drive hidden app folder, ciphertext only) =====
-const Drive={
-  tok:null,exp:0,
-  ready(){return !!GOOGLE_CLIENT_ID},
-  valid(){try{const o=JSON.parse(sessionStorage.getItem('gtok')||'null');return !!(o&&Date.now()<o.exp)}catch(e){return false}},
-  async token(interactive){
-    try{const o=JSON.parse(sessionStorage.getItem('gtok')||'null');if(o&&Date.now()<o.exp)return o.t}catch(e){}
-    if(!interactive)throw new Error('Reconnect Google (tap here)');
-    const red=location.hostname.endsWith('github.io')?'https://amr-clinic-app.github.io/clinic-app/':location.origin+location.pathname;
-    location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:GOOGLE_CLIENT_ID,redirect_uri:red,response_type:'token',scope:'https://www.googleapis.com/auth/drive.appdata',include_granted_scopes:'true',prompt:'consent'});
-    return new Promise(()=>{});
-  },
-  async api(url,opt={},interactive){const t=await this.token(interactive);
-    const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});
-    if(!r.ok)throw new Error('drive '+r.status);return r},
-  async list(){let out=[],pt='';do{
-      const r=await(await this.api('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,appProperties)'+(pt?'&pageToken='+pt:''))).json();
-      out.push(...r.files);pt=r.nextPageToken}while(pt);
-    return out.map(f=>({fid:f.id,id:f.name,u:+(f.appProperties?.u||0),type:f.appProperties?.t}))},
-  async get(f){return new Uint8Array(await(await this.api('https://www.googleapis.com/drive/v3/files/'+f.fid+'?alt=media')).arrayBuffer())},
-  async put(id,type,u,bytes,existing){
-    const meta={name:id,appProperties:{u:String(u),t:type},...(existing?{}:{parents:['appDataFolder']})};
-    const bd='b'+uid();const pre=enc.encode(`--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/octet-stream\r\n\r\n`);
-    const post=enc.encode(`\r\n--${bd}--`);const body=new Blob([pre,bytes,post]);
-    const url=existing?'https://www.googleapis.com/upload/drive/v3/files/'+existing+'?uploadType=multipart':'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-    await this.api(url,{method:existing?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body})},
-  async getKeyring(){const l=await this.list();const f=l.find(x=>x.id==='keyring');return f?JSON.parse(dec.decode(await this.get(f))):null},
-  async putKeyring(k){const l=await this.list();const f=l.find(x=>x.id==='keyring');await this.put('keyring','keyring',k.u,enc.encode(JSON.stringify(k)),f&&f.fid)},
-  async clearOld(){const l=await this.list();if(!l.some(x=>x.id==='salt'))return;for(const f of l)await this.api('https://www.googleapis.com/drive/v3/files/'+f.fid,{method:'DELETE'})}
-};
-const sync={
-  t:null,busy:false,
-  setS(m){$('#st').textContent=m},
-  soon(){clearTimeout(this.t);this.t=setTimeout(()=>this.run(),1500)},
-  async run(interactive){
-    if(!KEY||!Drive.ready()||this.busy||!navigator.onLine)return;
-    if(!interactive&&!Drive.valid()&&!await getMeta('gauth'))return;
-    this.busy=true;this.setS('Syncing…');
-    try{
-      if(!this.chk){
-        const lk=await getMeta('keyring'),rk=await Drive.getKeyring();
-        if(!rk)await Drive.putKeyring(lk);
-        else if(rk.id!==lk.id){this.busy=false;this.setS('Not linked to your other device');
-          if(!this.warned){this.warned=1;if(confirm('This device was set up separately from your other device, so their data cannot be shared.\n\nReset THIS device and link it to the data in your Google Drive? Anything saved only on this device will be erased.'))resetLocal()}
-          return}
-        else if(rk.u>lk.u)await setMeta('keyring',rk);
-        else if(rk.u<lk.u)await Drive.putKeyring(lk);
-        this.chk=1}
-      setMeta('gauth',1);
-      const remote=new Map((await Drive.list()).map(r=>[r.id,r]));
-      let changed=false;
-      for(const r of await allRec()){
-        const rm=remote.get(r.id);
-        if(!rm||rm.u<r.u)await Drive.put(r.id,r.type,r.u,r.data,rm&&rm.fid);
-        if(r.dirty){r.dirty=0;await putRec(r)}
+// ---------- sync ----------
+const sync={busy:0,again:0,err:'',last:0,iv:null,t:null,
+ chip(c,t){const e=$('#chip');if(!e)return;e.className=c;e.querySelector('span').textContent=t},
+ soon(){clearTimeout(this.t);this.t=setTimeout(()=>this.run(),500)},
+ async run(){
+  if(!KEY||!VID)return;if(this.busy){this.again=1;return}this.busy=1;
+  try{
+    this.chip('busy','Syncing…');
+    const rows=(await allRec()).filter(r=>r.dirty);
+    for(const r of rows){
+      await api('POST',':commit',{writes:[{update:{name:`projects/${PROJECT}/databases/(default)/documents/v/${VID}/r/${r.id}`,fields:{u:{integerValue:String(r.u)},d:{stringValue:b64e(r.data)}}},updateTransforms:[{fieldPath:'s',setToServerValue:'REQUEST_TIME'}]}]});
+      const cur=await getRec(r.id);if(cur&&cur.u===r.u)await putRec({...cur,dirty:0});
+    }
+    let cur=(await getMeta('cur'))||'1970-01-01T00:00:00Z',changed=0;
+    for(;;){
+      const res=await api('POST',`/v/${VID}:runQuery`,{structuredQuery:{from:[{collectionId:'r'}],where:{fieldFilter:{field:{fieldPath:'s'},op:'GREATER_THAN',value:{timestampValue:cur}}},orderBy:[{field:{fieldPath:'s'},direction:'ASCENDING'}],limit:20}});
+      const docs=(res||[]).filter(x=>x.document).map(x=>x.document);
+      for(const d of docs){
+        const id=d.name.split('/').pop(),u=+d.fields.u.integerValue,s=d.fields.s&&d.fields.s.timestampValue;
+        const loc=await getRec(id);
+        if(!loc||loc.u<u){
+          const data=b64d(d.fields.d.stringValue);let o;
+          try{o=await unpackRec(data)}catch(e){continue}
+          await putRec({id,type:o.type,u,data,dirty:0});HLC=Math.max(HLC,u);
+          if(mem[o.type]){if(o.del)delete mem[o.type][id];else mem[o.type][id]=o}changed++;
+        }
+        if(s&&s>cur)cur=s;
       }
-      const local=new Map((await allRec()).map(r=>[r.id,r]));
-      for(const [id,rm] of remote){if(id==='salt'||id==='keyring')continue;const l=local.get(id);
-        if(!l||l.u<rm.u){const data=await Drive.get(rm);await putRec({id,type:rm.type,u:rm.u,data,dirty:0});changed=true}}
-      if(changed){await loadAll();render()}
-      this.setS('Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
-    }catch(e){this.setS('Sync problem: '+(e&&e.message||'unknown'))}
-    this.busy=false;
-  },
-  start(){this.run();clearInterval(this.iv);this.iv=setInterval(()=>this.run(),30000)}
+      await setMeta('cur',cur);
+      if(docs.length<20)break;
+    }
+    this.err='';this.last=Date.now();this.chip('ok','Synced');
+    if(changed&&typeof onRemoteChange==='function')onRemoteChange();
+  }catch(e){
+    this.err=e.message||String(e);
+    if(this.err==='offline')this.chip('off','Offline · will sync');else{this.chip('off','Sync problem');}
+  }
+  this.busy=0;if(this.again){this.again=0;this.soon()}
+ },
+ start(){this.stop();this.run();
+  this.iv=setInterval(()=>{if(!document.hidden)this.run()},6000);
+  this.vis=()=>{if(!document.hidden)this.run()};document.addEventListener('visibilitychange',this.vis);window.addEventListener('online',this.vis);window.addEventListener('focus',this.vis)},
+ stop(){clearInterval(this.iv);if(this.vis){document.removeEventListener('visibilitychange',this.vis);window.removeEventListener('online',this.vis);window.removeEventListener('focus',this.vis);this.vis=null}}
 };
-addEventListener('online',()=>sync.run());
-document.addEventListener('click',e=>{if(e.target.id==='st'&&/Reconnect/i.test(e.target.textContent))sync.run(true)});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync.run()});
-
-// ===== Unlock / setup =====
-let view=()=>{};
-const render=()=>view();
-(function(){const h=location.hash;if(h.includes('access_token=')||h.includes('error=')){const p=new URLSearchParams(h.slice(1));
-  if(p.get('access_token')){sessionStorage.setItem('gtok',JSON.stringify({t:p.get('access_token'),exp:Date.now()+(+p.get('expires_in')||3600)*1000-60000}));sessionStorage.setItem('gjust','1')}
-  else sessionStorage.setItem('gerr',p.get('error')||'error');
-  history.replaceState(null,'',location.pathname+location.search)}})();
+// ---------- gate: setup / join / unlock / recover ----------
+const BRAND='<div class="brand"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div><div><b>Clinic</b><small>Patient records</small></div></div>';
+const gate=h=>{$('#gate').style.display='flex';$('#shell').style.display='none';$('#fab').style.display='none';$('#gbox').innerHTML=BRAND+h};
+const MINPASS=10;
+const passCheck=(a,b)=>a.length<MINPASS?'Use at least '+MINPASS+' characters. A short sentence works well.':a!==b?'The two passphrases do not match.':'';
+const netMsg=e=>e&&e.message==='offline'?'No internet connection. Connect and try again.':'Could not reach the sync server ('+(e&&e.message||'error')+').';
 async function boot(){
-  await idb;try{indexedDB.deleteDatabase('clinic2')}catch(e){}
-  if(!await getMeta('keyring'))return setup();
-  unlock();
+  await idb;
+  const v=await getMeta('vault');
+  v?unlock():welcome();
 }
-function setup(){
-  if(Drive.ready()&&!Drive.valid()){head('Welcome');const e=sessionStorage.getItem('gerr');sessionStorage.removeItem('gerr');
-    $('#app').innerHTML=`<div class="card"><b>Step 1: connect Google Drive</b> <span class="note">(v6)</span><p class="note">This links your devices. Sign in with the same Google account on every device. Google may say the app is not verified: tap Advanced, then continue. Your data stays encrypted and unreadable to Google.</p><p class="note" id="m">${e?'Google sign-in did not complete ('+esc(e)+'). Try again.':''}</p><div class="row"><button id="gc">Connect Google Drive</button></div></div>`;
-    $('#gc').onclick=()=>Drive.token(true);return}
-  sessionStorage.removeItem('gjust');
-  head('Welcome');$('#app').innerHTML='<div class="card"><p class="note">Checking your Google Drive…</p></div>';
-  (async()=>{let rk=null;
-    if(Drive.ready()){try{await Drive.token(false);rk=await Drive.getKeyring()}
-      catch(e){return $('#app').innerHTML=`<div class="card"><p class="note">Could not reach Google Drive (${esc(e&&e.message||'error')}). Reload the page and connect again.</p></div>`}}
-    if(rk){await setMeta('keyring',rk);return unlock()}
-    newSetup()})();
+function welcome(){
+  gate(`<div class="card"><h2>Welcome</h2><p class="note">Your records are encrypted on your device before they are saved or synced. Nobody else can read them, including the sync server.</p>
+  <div class="row" style="margin-top:14px"><button class="grow" id="a">This is my first device</button></div>
+  <div class="row" style="margin-top:10px"><button class="ghost grow" id="b">I already use Clinic on another device</button></div></div>`);
+  $('#a').onclick=setupNew;$('#b').onclick=join;
 }
-function newSetup(){
-  head('Welcome');
-  $('#app').innerHTML=`<div class="card"><b>Set your passphrase</b><p class="note">Everything is encrypted on this device with this passphrase before it is saved or synced. Nobody can read your data without it. Next you will get a recovery code, in case you forget the passphrase.</p>
+function setupNew(){
+  gate(`<div class="card"><h2>Create your passphrase</h2><p class="note">This unlocks your records on every device. You will get a recovery code next, in case you forget it.</p>
   <label>Passphrase</label><input id="p1" type="password" autocomplete="new-password"><label>Repeat passphrase</label><input id="p2" type="password" autocomplete="new-password">
-  <p class="note" id="m"></p><div class="row"><button id="go">Continue</button></div></div>`;
-  $('#go').onclick=async()=>{const a=$('#p1').value;
-    if(a.length<10)return $('#m').textContent='Use at least 10 characters.';
-    if(a!==$('#p2').value)return $('#m').textContent='Passphrases do not match.';
-    $('#m').textContent='Preparing…';
-    const dek=crypto.getRandomValues(new Uint8Array(32)),code=newCode();
-    const kr=await makeKeyring(dek,a,code,uid(),Date.now());
-    showCode(code,async()=>{
-      await setMeta('keyring',kr);await useDek(dek);
-      if(Drive.ready()){try{await Drive.clearOld();await Drive.putKeyring(kr)}catch(e){alert('Could not save the key to Google Drive ('+(e&&e.message)+'). Other devices cannot join until it syncs.')}}
-      await loadAll();start()})};
+  <p class="err" id="m"></p><div class="row"><button class="grow" id="go">Continue</button></div><p class="note"><button class="link" id="bk">Back</button></p></div>`);
+  $('#bk').onclick=welcome;
+  $('#go').onclick=async()=>{const a=$('#p1').value,e=passCheck(a,$('#p2').value);if(e)return $('#m').textContent=e;
+    $('#m').textContent='';$('#go').disabled=true;$('#go').textContent='Preparing…';
+    try{
+      const k=crypto.getRandomValues(new Uint8Array(32)),V=hex(crypto.getRandomValues(new Uint8Array(16))),code=newCode();
+      const p=await dPass(a),c=await dCode(code),ptr={k:b64e(k),v:V,r:c.id};
+      const w=await wrapPtr(p.key,ptr);
+      await ptrPut('p',p.id,w);await ptrPut('rc',c.id,await wrapPtr(c.key,{k:ptr.k,v:V}));
+      showCode(code,async()=>{await setMeta('vault',{v:V,pid:p.id,rid:c.id,w});await setKey(k);VID=V;enter()});
+    }catch(x){$('#go').disabled=false;$('#go').textContent='Continue';$('#m').textContent=netMsg(x)}};
 }
 function showCode(code,done){
-  head('Recovery code');
-  $('#app').innerHTML=`<div class="card"><b>Your recovery code</b><p class="note">Write it on paper or print it, and keep it somewhere private and safe, not on this phone or laptop. It is shown only once. If you forget your passphrase, this code is the only way back in. Anyone who holds this code can read your patient records.</p>
-  <div id="code" style="font:600 20px/1.6 ui-monospace,monospace;letter-spacing:1px;text-align:center;margin:14px 0;user-select:all">${code}</div>
-  <div class="row"><button class="ghost" id="pr">Print</button><button class="ghost" id="cp">Copy</button></div>
-  <label>Type the code here to confirm you saved it</label><input id="cc" autocapitalize="characters" autocomplete="off"><p class="note" id="m"></p><div class="row"><button id="fin">Finish</button></div></div>`;
-  $('#pr').onclick=()=>{const w=window.open('','_blank');if(!w){alert('Printing is blocked here. Write the code down by hand.');return}w.document.write('<pre style="font-size:26px">Clinic app recovery code\n\n'+code+'</pre>');w.document.close();w.print()};
+  gate(`<div class="card"><h2>Your recovery code</h2><p class="note">Write it on paper and keep it somewhere safe, not on this phone or laptop. It works on any device if you forget your passphrase. Anyone who has this code can read your records. It is shown only once.</p>
+  <div class="code">${code}</div>
+  <div class="row"><button class="ghost sm" id="cp">Copy</button><button class="ghost sm" id="pr">Print</button></div>
+  <label>Type the code to confirm you saved it</label><input id="cc" autocapitalize="characters" autocomplete="off" spellcheck="false"><p class="err" id="m"></p>
+  <div class="row"><button class="grow" id="fin">Finish</button></div></div>`);
+  $('#pr').onclick=()=>{const w=window.open('','_blank');if(!w){alert('Printing is blocked here. Write the code down by hand.');return}w.document.write('<pre style="font-size:26px">Clinic recovery code\n\n'+code+'</pre>');w.document.close();w.print()};
   $('#cp').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(code).then(()=>$('#m').textContent='Copied. Put it somewhere safe, then clear the clipboard.')};
-  $('#fin').onclick=()=>{if(normCode($('#cc').value)!==normCode(code))return $('#m').textContent='That does not match the code above.';done()};
+  $('#fin').onclick=async()=>{if(normCode($('#cc').value)!==normCode(code))return $('#m').textContent='That does not match the code above.';$('#fin').disabled=true;try{await done()}catch(x){$('#fin').disabled=false;$('#m').textContent=netMsg(x)}};
 }
-function unlock(){
-  head('Locked');
-  $('#app').innerHTML=`<div class="card"><label>Passphrase</label><input id="p" type="password" autocomplete="current-password"><p class="note" id="m"></p><div class="row"><button id="go">Unlock</button></div><div class="row" id="bior"></div>
-  <p class="note"><a href="#" id="fg">Forgot passphrase? Use recovery code</a><br><a href="#" id="rs">Reset this device</a></p></div>`;
-  $('#rs').onclick=e=>{e.preventDefault();if(confirm('Erase the data stored on THIS device and start over? Data already synced to Google Drive is not touched.'))resetLocal()};
-  $('#fg').onclick=e=>{e.preventDefault();recover()};
-  const go=async()=>{try{await useDek(await openKeyring(await getMeta('keyring'),$('#p').value,'p'))}catch(e){KEY=null;return $('#m').textContent='Wrong passphrase.'}
-    await loadAll();start()};
+function join(){
+  gate(`<div class="card"><h2>Connect this device</h2><p class="note">Enter the same passphrase you use on your other device.</p>
+  <label>Passphrase</label><input id="p" type="password" autocomplete="current-password"><p class="err" id="m"></p>
+  <div class="row"><button class="grow" id="go">Connect</button></div>
+  <p class="note"><button class="link" id="fg">Forgot it? Use recovery code</button> &nbsp; <button class="link" id="bk">Back</button></p></div>`);
+  $('#bk').onclick=welcome;$('#fg').onclick=()=>recover(join);
+  const go=async()=>{const a=$('#p').value;if(!a)return;$('#go').disabled=true;$('#go').textContent='Checking…';$('#m').textContent='';
+    try{const p=await dPass(a);const w=await ptrGet('p',p.id);
+      if(!w){$('#go').disabled=false;$('#go').textContent='Connect';return $('#m').textContent='No records found for this passphrase. Check the spelling, or use your recovery code.'}
+      let ptr;try{ptr=await unwrapPtr(p.key,w)}catch(e){$('#go').disabled=false;$('#go').textContent='Connect';return $('#m').textContent='The key for this passphrase could not be opened. Use your recovery code.'}
+      await setMeta('vault',{v:ptr.v,pid:p.id,rid:ptr.r,w});await setKey(b64d(ptr.k));VID=ptr.v;enter();
+    }catch(x){$('#go').disabled=false;$('#go').textContent='Connect';$('#m').textContent=netMsg(x)}};
   $('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()};$('#p').focus();
-  if(bioOK())getMeta('bio').then(b=>{if(!b)return;$('#bior').innerHTML='<button class="ghost" id="fp">Unlock with fingerprint</button>';
-    $('#fp').onclick=async()=>{try{await useDek(await bioUnlock())}catch(e){KEY=null;DEKRAW=null;return $('#m').textContent='Fingerprint did not work. Use your passphrase.'}
-      await loadAll();start()}});
 }
-function recover(){
-  head('Recovery code',()=>unlock());
-  $('#app').innerHTML=`<div class="card"><label>Recovery code</label><input id="rc" autocapitalize="characters" autocomplete="off"><label>New passphrase</label><input id="n1" type="password" autocomplete="new-password"><label>Repeat new passphrase</label><input id="n2" type="password" autocomplete="new-password"><p class="note" id="m"></p><div class="row"><button id="go">Recover</button></div></div>`;
-  $('#go').onclick=async()=>{const a=$('#n1').value;
-    if(a.length<10)return $('#m').textContent='Use at least 10 characters.';
-    if(a!==$('#n2').value)return $('#m').textContent='Passphrases do not match.';
-    const kr=await getMeta('keyring');let dek;
-    try{dek=await openKeyring(kr,$('#rc').value,'r')}catch(e){return $('#m').textContent='That recovery code does not match.'}
-    $('#m').textContent='Working…';
-    await saveKeyring(await rewrapPass(kr,dek,a));await useDek(dek);await loadAll();start()};
+async function unlock(msg){
+  const vault=await getMeta('vault'),bio=bioOK()&&await getMeta('bio');
+  gate(`<div class="card"><h2>Unlock</h2><label>Passphrase</label><input id="p" type="password" autocomplete="current-password"><p class="err" id="m">${esc(msg||'')}</p>
+  <div class="row"><button class="grow" id="go">Unlock</button></div>${bio?'<div class="row" style="margin-top:10px"><button class="ghost grow" id="fp">Unlock with fingerprint</button></div>':''}
+  <p class="note" style="margin-top:14px"><button class="link" id="fg">Forgot passphrase? Use recovery code</button></p></div>`);
+  $('#fg').onclick=()=>recover(()=>unlock());
+  const go=async()=>{const a=$('#p').value;if(!a)return;$('#go').disabled=true;$('#go').textContent='Unlocking…';
+    try{const p=await dPass(a);let ptr;
+      try{ptr=await unwrapPtr(p.key,vault.w)}catch(e){
+        try{const w2=await ptrGet('p',p.id);if(w2){const q=await unwrapPtr(p.key,w2);if(q.v===vault.v){await setMeta('vault',{v:q.v,pid:p.id,rid:q.r,w:w2});await setKey(b64d(q.k));VID=q.v;return enter()}}}catch(e2){}
+        $('#go').disabled=false;$('#go').textContent='Unlock';$('#p').select();return $('#m').innerHTML='That passphrase is not right. Check capital letters and spaces, or use your recovery code below.'}
+      await setKey(b64d(ptr.k));VID=vault.v;enter();
+    }catch(x){$('#go').disabled=false;$('#go').textContent='Unlock';$('#m').textContent=x.message}};
+  $('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()};if(!bio)$('#p').focus();
+  if(bio){const f=async()=>{try{await setKey(await bioUnlock());VID=vault.v;enter()}catch(e){KRAW=null;KEY=null;$('#m').textContent='Fingerprint did not work. Use your passphrase.'}};$('#fp').onclick=f;setTimeout(f,350)}
 }
-function secureForm(kind){
-  const pw=kind==='pass';
-  head(pw?'Change passphrase':'New recovery code',()=>settings());
-  $('#app').innerHTML=`<div class="card"><label>Current passphrase</label><input id="o" type="password" autocomplete="current-password">${pw?'<label>New passphrase</label><input id="n1" type="password" autocomplete="new-password"><label>Repeat new passphrase</label><input id="n2" type="password" autocomplete="new-password">':'<p class="note">This replaces the old recovery code. The old code stops working.</p>'}<p class="note" id="m"></p><div class="row"><button id="go">Continue</button></div></div>`;
-  $('#go').onclick=async()=>{const kr=await getMeta('keyring');let dek;
-    try{dek=await openKeyring(kr,$('#o').value,'p')}catch(e){return $('#m').textContent='Current passphrase is wrong.'}
-    if(pw){const a=$('#n1').value;
-      if(a.length<10)return $('#m').textContent='Use at least 10 characters.';
-      if(a!==$('#n2').value)return $('#m').textContent='Passphrases do not match.';
-      await saveKeyring(await rewrapPass(kr,dek,a));alert('Passphrase changed. Your other devices will ask for the new one the next time they unlock after syncing.');settings()}
-    else{const code=newCode(),sr=rand16();
-      const k2={...kr,u:Date.now(),sr,wr:b64e(await aesEnc(await deriveKey(normCode(code),b64d(sr)),dek))};
-      showCode(code,async()=>{await saveKeyring(k2);settings()})}}
+function recover(back){
+  gate(`<div class="card"><h2>Recovery code</h2><p class="note">Enter your recovery code and choose a new passphrase. Your records stay as they are.</p>
+  <label>Recovery code</label><input id="rc" autocapitalize="characters" autocomplete="off" spellcheck="false"><label>New passphrase</label><input id="n1" type="password" autocomplete="new-password"><label>Repeat new passphrase</label><input id="n2" type="password" autocomplete="new-password">
+  <p class="err" id="m"></p><div class="row"><button class="grow" id="go">Recover</button></div><p class="note"><button class="link" id="bk">Back</button></p></div>`);
+  $('#bk').onclick=back;
+  $('#go').onclick=async()=>{const a=$('#n1').value,e=passCheck(a,$('#n2').value);if(e)return $('#m').textContent=e;
+    if(normCode($('#rc').value).length!==24)return $('#m').textContent='A recovery code has 24 letters and digits (6 groups of 4).';
+    $('#go').disabled=true;$('#go').textContent='Checking…';$('#m').textContent='';const fail=m=>{$('#go').disabled=false;$('#go').textContent='Recover';$('#m').textContent=m};
+    try{const c=await dCode($('#rc').value);const w=await ptrGet('rc',c.id);
+      if(!w)return fail('That recovery code was not found. Check each letter and digit.');
+      let ptr;try{ptr=await unwrapPtr(c.key,w)}catch(x){return fail('That recovery code does not match.')}
+      const p=await dPass(a),np={k:ptr.k,v:ptr.v,r:c.id},nw=await wrapPtr(p.key,np);
+      await ptrPut('p',p.id,nw);
+      const old=await getMeta('vault');
+      if(old&&old.v!==ptr.v){await rq(st('rec','readwrite').clear());await delMeta('cur')}
+      if(old&&old.pid&&old.pid!==p.id)await ptrDel('p',old.pid);
+      await setMeta('vault',{v:ptr.v,pid:p.id,rid:c.id,w:nw});await setKey(b64d(ptr.k));VID=ptr.v;enter();
+    }catch(x){fail(netMsg(x))}};
 }
-function resetLocal(){try{db.close()}catch(e){}indexedDB.deleteDatabase('clinic3').onsuccess=()=>location.reload();}
-function start(){list();sync.start()}
-function lock(){KEY=null;DEKRAW=null;mem={patients:{},visits:{},images:{},rx:{},appts:{}};clearInterval(sync.iv);$('#new').style.display='none';$('#menu').style.display='none';$('#st').textContent='';unlock()}
-
-// ===== UI =====
-function head(t,back){$('#title').textContent=t;$('#back').style.display=back?'':'none';$('#back').onclick=back||null;
-  $('#menu').style.display=KEY?'':'none'}
-$('#menu').onclick=()=>settings();
-function settings(){
-  head('Settings',()=>list());$('#new').style.display='none';view=settings;
-  getMeta('keepOrig').then(ko=>{
-  $('#app').innerHTML=`<div class="card"><label class="chk"><input type="checkbox" id="ko" ${ko?'checked':''}>Keep original quality for radiology images by default</label>
-  <p class="note">Off: images are resized (max 1600 px) and compressed, about 150 to 400 KB each. On: the original file is stored as is.</p></div>
-  <div class="card"><b>Google Drive sync</b><p class="note">${Drive.ready()?'Encrypted data syncs automatically to a hidden app folder in your Google Drive. Google only sees unreadable files.':'Not set up yet. Data stays on this device only.'}</p>
-  ${Drive.ready()?'<div class="row"><button id="gs">Connect / sync now</button></div>':''}</div>
-  <div class="card"><b>Prescription header</b><p class="note">Printed at the top of each prescription (doctor name, clinic, phone).</p><textarea id="cn" style="min-height:70px"></textarea></div>
-  <div class="card"><b>Security</b><p class="note">Passphrase and recovery code.</p><div class="row"><button class="ghost" id="bio" style="display:none"></button></div><div class="row"><button class="ghost" id="cpw">Change passphrase</button><button class="ghost" id="nrc">New recovery code</button></div></div>
-  <div class="card"><b>Backup</b><p class="note">Encrypted backup file. Needs your passphrase to open.</p><div class="row"><button class="ghost" id="exp">Download backup</button><button class="ghost" id="imp">Restore backup</button></div></div>
-  <div class="row"><button class="ghost" id="lk">Lock now</button></div>`;
-  getMeta('clinicName').then(v=>{$('#cn').value=v||''});$('#cn').oninput=e=>setMeta('clinicName',e.target.value);
-  $('#ko').onchange=e=>setMeta('keepOrig',e.target.checked);
-  if($('#gs'))$('#gs').onclick=()=>sync.run(true);
-  $('#cpw').onclick=()=>secureForm('pass');
-  if(bioOK())getMeta('bio').then(b=>{const e=$('#bio');e.style.display='';e.textContent=b?'Turn off fingerprint unlock':'Turn on fingerprint unlock (this device)';
-    e.onclick=async()=>{try{if(b){await rq(st('meta','readwrite').delete('bio'));alert('Fingerprint unlock is off.')}else{await bioEnable();alert('Fingerprint unlock is on for this device. Your passphrase and recovery code still work.')}}catch(x){alert('Could not change fingerprint unlock: '+(x&&x.message||'cancelled'))}settings()}});
-  $('#nrc').onclick=()=>secureForm('code');$('#lk').onclick=lock;$('#exp').onclick=backup;$('#imp').onclick=restore;});
+// ---------- app shell and screens ----------
+let route={n:'home'},sect='pts',query='',stack=[];
+const mobile=()=>matchMedia('(max-width:859px)').matches;
+function enter(){
+  $('#gate').style.display='none';$('#gbox').innerHTML='';$('#shell').style.display='grid';
+  loadAll().then(()=>{route={n:'home'};stack=[];history.replaceState({},'');render();sync.start()});
 }
-function list(q=''){
-  view=()=>list(q);head('Patients');$('#new').style.display='';$('#new').textContent='+ New';$('#new').onclick=()=>editPatient();
-  const ps=Object.values(mem.patients).sort((a,b)=>b.u-a.u).filter(p=>p.name.toLowerCase().includes(q.toLowerCase()));
-  $('#app').innerHTML=`<div class="tabs"><button class="on">Patients</button><button class="ghost" id="t2">Appointments</button></div><input id="q" placeholder="Search patients" value="${esc(q)}">`+
-   (ps.map(p=>`<div class="card pt" data-id="${p.id}"><div><b>${esc(p.name)}</b><br><span>${p.age?esc(p.age)+' yrs':''}</span></div><span>›</span></div>`).join('')||'<div class="empty">No patients yet. Tap + New.</div>');
-  $('#t2').onclick=()=>appts();
-  $('#q').oninput=e=>{const v=e.target.value;list(v);const i=$('#q');i.focus();i.setSelectionRange(v.length,v.length)};
-  document.querySelectorAll('.pt').forEach(el=>el.onclick=()=>patient(el.dataset.id));
+async function lock(){sync.stop();KEY=null;KRAW=null;VID=null;emptyMem();$('#shell').style.display='none';$('#fab').style.display='none';document.body.classList.remove('m-detail');unlock()}
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(KEY&&hiddenAt&&Date.now()-hiddenAt>5*60e3)lock()});
+function go(r){stack.push(route);history.pushState({},'');route=r;render()}
+function back(){history.back()}
+window.addEventListener('popstate',()=>{if(!KEY)return;route=stack.pop()||{n:'home'};render()});
+const FORM=['editPatient','visit','rx','appt','settings','sec'];
+function onRemoteChange(){renderSide();if(!FORM.includes(route.n))renderPane()}
+function render(){
+  document.body.classList.toggle('m-detail',route.n!=='home');
+  $('#fab').style.display=(mobile()&&route.n==='home')?'grid':'none';
+  $('#s1').classList.toggle('on',sect==='pts');$('#s2').classList.toggle('on',sect==='apt');
+  $('#t1').classList.toggle('on',sect==='pts');$('#t2').classList.toggle('on',sect==='apt');
+  $('#q').parentElement.style.display=sect==='pts'?'':'none';
+  $('#addb').textContent=sect==='pts'?'+ New patient':'+ New appointment';
+  renderSide();renderPane();
+  const p=$('#pane');if(p)p.scrollTop=0;
 }
-function editPatient(p={}){
-  head(p.id?'Edit patient':'New patient',()=>p.id?patient(p.id):list());$('#new').style.display='none';view=()=>editPatient(p);
-  $('#app').innerHTML=`<label>Name</label><input id="n" value="${esc(p.name)}"><label>Age</label><input id="a" type="number" inputmode="numeric" value="${esc(p.age)}">
-  <div class="row" style="margin-top:20px"><button id="s">Save</button>${p.id?'<button class="danger" id="d">Delete patient</button>':''}</div>`;
-  $('#s').onclick=async()=>{const name=$('#n').value.trim();if(!name)return $('#n').focus();
-    const o={...p,id:p.id||uid(),name,age:$('#a').value};await save('patients',o);patient(o.id)};
-  if(p.id)$('#d').onclick=async()=>{if(!confirm('Delete this patient and all visits and images?'))return;
-    for(const v of Object.values(mem.visits).filter(v=>v.pid==p.id))await remove('visits',v.id);
-    for(const i of Object.values(mem.images).filter(i=>i.pid==p.id))await remove('images',i.id);
-    for(const r of Object.values(mem.rx).filter(r=>r.pid==p.id))await remove('rx',r.id);
-    for(const r of Object.values(mem.appts).filter(r=>r.pid==p.id))await remove('appts',r.id);
-    await remove('patients',p.id);list()};
+const addNew=()=>sect==='pts'?go({n:'editPatient',p:{}}):go({n:'appt',a:{}});
+$('#addb').onclick=addNew;$('#fab').onclick=addNew;
+$('#gear').onclick=()=>go({n:'settings'});$('#t3').onclick=()=>go({n:'settings'});
+$('#s1').onclick=$('#t1').onclick=()=>{sect='pts';route={n:'home'};stack=[];render()};
+$('#s2').onclick=$('#t2').onclick=()=>{sect='apt';route={n:'home'};stack=[];render()};
+$('#q').oninput=e=>{query=e.target.value;renderSide()};
+$('#chip').onclick=()=>{if(sync.err&&sync.err!=='offline')alert('Sync problem: '+sync.err+'\nYour data is safe on this device and will keep retrying.');else sync.run()};
+const age=p=>p.age?esc(p.age)+' yrs':'';
+const lastVisit=id=>{const v=Object.values(mem.visits).filter(v=>v.pid==id).sort((a,b)=>b.date-a.date)[0];return v?'Last visit '+fmtD(v.date):'No visits yet'};
+function renderSide(){
+  const L=$('#plist');
+  if(sect==='pts'){
+    const ps=Object.values(mem.patients).sort((a,b)=>a.name.localeCompare(b.name)).filter(p=>p.name.toLowerCase().includes(query.toLowerCase()));
+    L.innerHTML=ps.map(p=>`<div class="pr ${route.n==='patient'&&route.id==p.id?'on':''}" data-id="${p.id}"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(p.name)}</b><span>${[age(p),lastVisit(p.id)].filter(Boolean).join(' · ')}</span></div></div>`).join('')||'<div class="empty">No patients yet.<br><span style="font-size:14px;font-family:inherit">Tap + to add the first one.</span></div>';
+    $$('#plist .pr').forEach(el=>el.onclick=()=>{stack=[{n:'home'}];route={n:'patient',id:el.dataset.id};history.pushState({},'');render()});
+  }else{
+    const now=Date.now(),all=Object.values(mem.appts),up=all.filter(a=>a.date>=now-432e5&&(a.status||'scheduled')==='scheduled').sort((a,b)=>a.date-b.date);
+    const past=all.filter(a=>!up.includes(a)).sort((a,b)=>b.date-a.date).slice(0,30);
+    const row=a=>{const p=mem.patients[a.pid]||{};return `<div class="pr st-${esc(a.status||'scheduled')}" data-ap="${a.id}"><div class="av" style="font-size:13px;text-align:center;line-height:1.1">${new Date(a.date).toLocaleDateString([], {day:'numeric'})}<br><span style="font-size:9px;text-transform:uppercase;letter-spacing:.6px">${new Date(a.date).toLocaleDateString([], {month:'short'})}</span></div><div><b>${esc(p.name||'(deleted patient)')}</b><span>${new Date(a.date).toLocaleTimeString([], {timeStyle:'short'})}${a.reason?' · '+esc(a.reason):''}${a.status&&a.status!=='scheduled'?' · '+esc(a.status):''}</span></div></div>`};
+    L.innerHTML=`<div class="sub">Upcoming</div>${up.map(row).join('')||'<div class="mute" style="margin:6px 14px">Nothing scheduled.</div>'}${past.length?`<div class="sub">Past and closed</div>${past.map(row).join('')}`:''}`;
+    $$('#plist [data-ap]').forEach(el=>el.onclick=()=>{stack=[{n:'home'}];route={n:'appt',a:{...mem.appts[el.dataset.ap]}};history.pushState({},'');render()});
+  }
 }
-function patient(id){
-  const p=mem.patients[id];if(!p)return list();view=()=>patient(id);
-  head(p.name,()=>list());$('#new').style.display='';$('#new').textContent='+ Visit';$('#new').onclick=()=>editVisit({pid:id});
+const crumb=(label,fn)=>`<div class="crumb"><button class="ghost sm" id="bk">‹ ${label}</button></div>`;
+const wireBack=()=>{const b=$('#bk');if(b)b.onclick=back};
+function renderPane(){
+  const W=$('#wrap'),r=route;
+  if(r.n==='home')return W.innerHTML=homePane();
+  if(r.n==='patient')return patientPane(r.id);
+  if(r.n==='editPatient')return editPatient(r.p);
+  if(r.n==='visit')return editVisit(r.v);
+  if(r.n==='rx')return editRx(r.r);
+  if(r.n==='appt')return editAppt(r.a);
+  if(r.n==='settings')return settings();
+  if(r.n==='sec')return secureForm(r.k);
+}
+function homePane(){
+  const np=Object.keys(mem.patients).length,up=Object.values(mem.appts).filter(a=>a.date>=Date.now()&&(a.status||'scheduled')==='scheduled').length;
+  return `<div style="padding-top:12vh;text-align:center"><div class="ph">${sect==='pts'?'Select a patient':'Your appointments'}</div><p class="note">${np} patient${np==1?'':'s'} · ${up} upcoming appointment${up==1?'':'s'}</p></div>`;
+}
+function patientPane(id){
+  const p=mem.patients[id];if(!p){route={n:'home'};return render()}
   const vs=Object.values(mem.visits).filter(v=>v.pid==id).sort((a,b)=>b.date-a.date);
-  const urls=[];
-  $('#app').innerHTML=`<div class="card pt"><div><b>${esc(p.name)}</b><br><span>${p.age?esc(p.age)+' yrs':''}</span></div><button class="ghost fit" id="ep">Edit</button></div>`+
-  (vs.map(v=>{const mi=Object.values(mem.images).filter(i=>i.vid==v.id);return `<div class="card visit"><div class="row"><div><h3>${fmt(v.date)}</h3></div><button class="ghost fit" data-e="${v.id}">Edit</button></div>
-   ${v.complaint?`<div class="tag">Complaint</div><p>${esc(v.complaint)}</p>`:''}
-   ${v.exam?`<div class="tag">Examination</div><p>${esc(v.exam)}</p>`:''}
-   ${v.radio?`<div class="tag">Radiology findings</div><p>${esc(v.radio)}</p>`:''}
-   <div class="imgs">${mi.map(i=>{const u=URL.createObjectURL(i.blob);urls.push(u);return `<div><img data-v="1" src="${u}"></div>`}).join('')}</div></div>`}).join('')||'<div class="empty">No visits yet. Tap + Visit.</div>');
   const rxs=Object.values(mem.rx).filter(r=>r.pid==id).sort((a,b)=>b.date-a.date);
   const aps=Object.values(mem.appts).filter(r=>r.pid==id).sort((a,b)=>b.date-a.date);
-  $('#app').insertAdjacentHTML('beforeend',`<div class="sec"><b>Prescriptions</b><button class="ghost" id="nrx">+ Rx</button></div>`+
-    (rxs.map(r=>`<div class="card"><div class="row"><div><b>${fmt(r.date)}</b></div><button class="ghost fit" data-px="${r.id}">Print</button><button class="ghost fit" data-rx="${r.id}">Edit</button></div>${(r.items||[]).map(m=>`<div class="mini">${esc(m.drug)} <span class="mute">${esc([m.dose,m.freq,m.dur].filter(Boolean).join(' · '))}</span></div>`).join('')}</div>`).join('')||'<div class="mute" style="margin:4px 2px">None yet.</div>')+
-    `<div class="sec"><b>Appointments</b><button class="ghost" id="nap">+ Appt</button></div>`+
-    (aps.map(r=>`<div class="card st-${esc(r.status||'scheduled')}" data-ap="${r.id}" style="cursor:pointer"><b>${fmt(r.date)}</b><div class="mini">${esc(r.reason||'')} <span class="mute">${esc(r.status||'scheduled')}</span></div></div>`).join('')||'<div class="mute" style="margin:4px 2px">None yet.</div>'));
-  $('#nrx').onclick=()=>editRx({pid:id});$('#nap').onclick=()=>editAppt({pid:id,back:'p'});
-  document.querySelectorAll('[data-rx]').forEach(b=>b.onclick=()=>editRx(mem.rx[b.dataset.rx]));
-  document.querySelectorAll('[data-px]').forEach(b=>b.onclick=()=>printRx(mem.rx[b.dataset.px]));
-  document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>editAppt({...mem.appts[b.dataset.ap],back:'p'}));
-  $('#ep').onclick=()=>editPatient(p);
-  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>editVisit(vs.find(v=>v.id==b.dataset.e)));
-  document.querySelectorAll('img[data-v]').forEach(i=>i.onclick=()=>{const w=document.createElement('div');w.className='viewer';w.innerHTML=`<img src="${i.src}"><a href="${i.src}" download="radiology.jpg">Save image</a>`;w.onclick=e=>{if(e.target.tagName!=='A')w.remove()};document.body.append(w)});
+  const W=$('#wrap');
+  W.innerHTML=crumb('Patients')+`<div class="hero"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><h1>${esc(p.name)}</h1><div class="age">${age(p)}</div></div></div>
+  <div class="actions"><button id="nv">+ New visit</button><button class="ghost" id="ep">Edit details</button></div>
+  <div class="sec"><b>Visits</b></div><div class="tl">`+
+  (vs.map(v=>{const mi=Object.values(mem.images).filter(i=>i.vid==v.id);return `<div class="card"><div class="vh"><h3>${fmt(v.date)}</h3><button class="ghost sm" data-e="${v.id}">Edit</button></div>
+   ${v.complaint?`<div class="tag">Complaint</div><p class="txt">${esc(v.complaint)}</p>`:''}
+   ${v.exam?`<div class="tag">Examination</div><p class="txt">${esc(v.exam)}</p>`:''}
+   ${v.radio?`<div class="tag">Radiology findings</div><p class="txt">${esc(v.radio)}</p>`:''}
+   <div class="imgs">${mi.map(i=>`<div><img data-v="1" src="${URL.createObjectURL(i.blob)}"></div>`).join('')}</div></div>`}).join('')||'<div class="empty">No visits yet.</div>')+`</div>
+  <div class="sec"><b>Prescriptions</b><button class="ghost sm" id="nrx">+ New</button></div>`+
+  (rxs.map(r=>`<div class="card"><div class="vh"><h3 style="font-size:17px">${fmt(r.date)}</h3><div class="row"><button class="ghost sm" data-px="${r.id}">Print</button><button class="ghost sm" data-rx="${r.id}">Edit</button></div></div>${(r.items||[]).map(m=>`<div class="mini">${esc(m.drug)} <span class="mute">${esc([m.dose,m.freq,m.dur].filter(Boolean).join(' · '))}</span></div>`).join('')}</div>`).join('')||'<div class="mute" style="margin:4px 2px">None yet.</div>')+
+  `<div class="sec"><b>Appointments</b><button class="ghost sm" id="nap">+ New</button></div>`+
+  (aps.map(r=>`<div class="card list-card st-${esc(r.status||'scheduled')}" data-ap="${r.id}"><b>${fmt(r.date)}</b><div class="mini">${esc(r.reason||'')} <span class="mute">${esc(r.status||'scheduled')}</span></div></div>`).join('')||'<div class="mute" style="margin:4px 2px">None yet.</div>');
+  wireBack();
+  $('#nv').onclick=()=>go({n:'visit',v:{pid:id}});$('#ep').onclick=()=>go({n:'editPatient',p});
+  $('#nrx').onclick=()=>go({n:'rx',r:{pid:id}});$('#nap').onclick=()=>go({n:'appt',a:{pid:id}});
+  $$('[data-e]').forEach(b=>b.onclick=()=>go({n:'visit',v:vs.find(v=>v.id==b.dataset.e)}));
+  $$('[data-rx]').forEach(b=>b.onclick=()=>go({n:'rx',r:mem.rx[b.dataset.rx]}));
+  $$('[data-px]').forEach(b=>b.onclick=()=>printRx(mem.rx[b.dataset.px]));
+  $$('[data-ap]').forEach(b=>b.onclick=()=>go({n:'appt',a:{...mem.appts[b.dataset.ap]}}));
+  $$('img[data-v]').forEach(i=>i.onclick=()=>{const w=document.createElement('div');w.className='viewer';w.innerHTML=`<img src="${i.src}"><a href="${i.src}" download="radiology.jpg">Save image</a>`;w.onclick=e=>{if(e.target.tagName!=='A')w.remove()};document.body.append(w)});
 }
-const dtl=ms=>new Date(ms-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+function editPatient(p){
+  const W=$('#wrap');
+  W.innerHTML=crumb(p.id?esc(p.name):'Patients')+`<div class="ph">${p.id?'Edit patient':'New patient'}</div><div class="card"><label style="margin-top:0">Name</label><input id="n" value="${esc(p.name)}" autocomplete="off"><label>Age</label><input id="a" type="number" inputmode="numeric" value="${esc(p.age)}">
+  <div class="row" style="margin-top:24px"><button id="s">Save</button>${p.id?'<button class="danger" id="d">Delete patient</button>':''}</div></div>`;wireBack();
+  $('#s').onclick=async()=>{const name=$('#n').value.trim();if(!name)return $('#n').focus();
+    const o={...p,id:p.id||uid(),name,age:$('#a').value};await save('patients',o);stack=[{n:'home'}];route={n:'patient',id:o.id};history.pushState({},'');render()};
+  if(p.id)$('#d').onclick=async()=>{if(!confirm('Delete this patient and all visits, images, prescriptions and appointments?'))return;
+    for(const t of ['visits','images','rx','appts'])for(const x of Object.values(mem[t]).filter(x=>x.pid==p.id))await remove(t,x.id);
+    await remove('patients',p.id);stack=[];route={n:'home'};render()};
+}
+function editVisit(v){
+  const isNew=!v.id;v={date:Date.now(),...v};const id=v.id||uid();
+  let imgs=Object.values(mem.images).filter(i=>i.vid==id);const removed=[];
+  const W=$('#wrap');
+  W.innerHTML=crumb(esc((mem.patients[v.pid]||{}).name||'Patient'))+`<div class="ph">${isNew?'New visit':'Edit visit'}</div><div class="card"><label style="margin-top:0">Date</label><input id="dt" type="datetime-local" value="${dtl(v.date)}">
+  <label>Complaint</label><textarea id="c">${esc(v.complaint)}</textarea>
+  <label>Examination</label><textarea id="e">${esc(v.exam)}</textarea>
+  <label>Positive findings in radiology</label><textarea id="r">${esc(v.radio)}</textarea>
+  <label>Radiology images</label><div class="row"><button class="ghost sm" id="addph">+ Add pictures</button><span class="note" id="cnt"></span></div><input id="f" type="file" accept="image/*" multiple style="display:none">
+  <div class="imgs" id="g"></div><p class="err" id="m"></p>
+  <div class="row" style="margin-top:22px"><button id="s">Save</button>${isNew?'':'<button class="danger" id="d">Delete visit</button>'}</div></div>`;wireBack();
+  const draw=()=>{$('#g').innerHTML=imgs.map((i,k)=>`<div><img src="${URL.createObjectURL(i.blob)}"><button data-k="${k}">✕</button></div>`).join('');
+    $$('#g button').forEach(b=>b.onclick=()=>{const [i]=imgs.splice(+b.dataset.k,1);if(!i.fresh)removed.push(i.id);draw()})};draw();
+  $('#addph').onclick=()=>$('#f').click();
+  $('#f').onchange=async e=>{$('#cnt').textContent='Preparing…';try{for(const f of e.target.files){const b=await shrink(f);imgs.push({id:uid(),vid:id,pid:v.pid,blob:b,mime:b.type||'image/jpeg',fresh:1})}}catch(x){$('#m').textContent=x.message}e.target.value='';$('#cnt').textContent='';draw()};
+  $('#s').onclick=async()=>{$('#s').disabled=true;
+    await save('visits',{id,pid:v.pid,date:new Date($('#dt').value).getTime()||Date.now(),complaint:$('#c').value,exam:$('#e').value,radio:$('#r').value});
+    for(const i of imgs)if(i.fresh){delete i.fresh;await save('images',i)}
+    for(const r of removed)await remove('images',r);back()};
+  if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this visit?'))return;for(const i of imgs)if(!i.fresh)await remove('images',i.id);await remove('visits',id);back()};
+}
+// Resize to fit a Firestore document (under 1 MB once encrypted and encoded)
+async function shrink(file){
+  const bmp=await createImageBitmap(file).catch(()=>null);
+  if(!bmp){if(file.size>650000)throw new Error('That picture format is too large to store. Use a JPEG or PNG photo.');return file}
+  let max=1800,q=0.82,b;
+  for(let i=0;i<6;i++){const k=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(b&&b.size<=650000)return b;max=Math.round(max*.8);q=Math.max(.5,q-.06)}
+  throw new Error('Could not shrink that picture enough.');
+}
 function editRx(r){
-  const isNew=!r.id;r={date:Date.now(),items:[{}],...r};const id=r.id||uid();let items=r.items.map(m=>({...m}));view=()=>{};
-  head(isNew?'New prescription':'Edit prescription',()=>patient(r.pid));$('#new').style.display='none';
-  $('#app').innerHTML=`<label>Date</label><input id="dt" type="datetime-local" value="${dtl(r.date)}"><div id="ml"></div>
-  <div class="row" style="margin-top:6px"><button class="ghost" id="am">+ Add medicine</button></div>
-  <label>Notes / advice</label><textarea id="nt">${esc(r.notes)}</textarea>
-  <div class="row" style="margin-top:20px"><button id="s">Save</button><button class="ghost" id="pp">Save and print</button>${isNew?'':'<button class="danger" id="d">Delete</button>'}</div>`;
-  const draw=()=>{$('#ml').innerHTML=items.map((m,k)=>`<div class="med"><input data-k="${k}" data-f="drug" placeholder="Medicine" value="${esc(m.drug)}"><input data-k="${k}" data-f="dose" placeholder="Dose" value="${esc(m.dose)}"><input data-k="${k}" data-f="freq" placeholder="How often" value="${esc(m.freq)}"><input data-k="${k}" data-f="dur" placeholder="For how long" value="${esc(m.dur)}"><button class="ghost" data-x="${k}">Remove</button></div>`).join('');
-    document.querySelectorAll('#ml input').forEach(i=>i.oninput=()=>{items[+i.dataset.k][i.dataset.f]=i.value});
-    document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.x,1);draw()})};draw();
-  $('#am').onclick=()=>{items.push({});draw();};
-  const go=async print=>{const o={id,pid:r.pid,date:new Date($('#dt').value).getTime()||Date.now(),items:items.filter(m=>(m.drug||'').trim()),notes:$('#nt').value};
-    await save('rx',o);if(print){patient(r.pid);printRx(mem.rx[id])}else patient(r.pid)};
-  $('#s').onclick=()=>go(false);$('#pp').onclick=()=>go(true);
-  if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this prescription?'))return;await remove('rx',id);patient(r.pid)};
+  const isNew=!r.id;r={date:Date.now(),items:[{}],...r};const id=r.id||uid();let items=r.items.map(m=>({...m}));
+  const W=$('#wrap');
+  W.innerHTML=crumb(esc((mem.patients[r.pid]||{}).name||'Patient'))+`<div class="ph">${isNew?'New prescription':'Edit prescription'}</div><div class="card"><label style="margin-top:0">Date</label><input id="dt" type="datetime-local" value="${dtl(r.date)}"><label>Medicines</label><div id="ml"></div>
+  <div class="row" style="margin-top:6px"><button class="ghost sm" id="am">+ Add medicine</button></div>
+  <label>Notes and advice</label><textarea id="nt">${esc(r.notes)}</textarea>
+  <div class="row" style="margin-top:22px"><button id="s">Save</button><button class="ghost" id="pp">Save and print</button>${isNew?'':'<button class="danger" id="d">Delete</button>'}</div></div>`;wireBack();
+  const draw=()=>{$('#ml').innerHTML=items.map((m,k)=>`<div class="med"><input data-k="${k}" data-f="drug" placeholder="Medicine" value="${esc(m.drug)}"><input data-k="${k}" data-f="dose" placeholder="Dose" value="${esc(m.dose)}"><input data-k="${k}" data-f="freq" placeholder="How often" value="${esc(m.freq)}"><input data-k="${k}" data-f="dur" placeholder="For how long" value="${esc(m.dur)}"><button class="ghost sm" data-x="${k}">Remove</button></div>`).join('');
+    $$('#ml input').forEach(i=>i.oninput=()=>{items[+i.dataset.k][i.dataset.f]=i.value});
+    $$('[data-x]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.x,1);draw()})};draw();
+  $('#am').onclick=()=>{items.push({});draw()};
+  const done=async print=>{const o={id,pid:r.pid,date:new Date($('#dt').value).getTime()||Date.now(),items:items.filter(m=>(m.drug||'').trim()),notes:$('#nt').value};
+    await save('rx',o);back();if(print)setTimeout(()=>printRx(mem.rx[id]),50)};
+  $('#s').onclick=()=>done(false);$('#pp').onclick=()=>done(true);
+  if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this prescription?'))return;await remove('rx',id);back()};
 }
 async function printRx(r){
   const p=mem.patients[r.pid]||{};const hd=(await getMeta('clinicName'))||'';
   const w=document.createElement('div');w.className='rxview';
-  w.innerHTML=`<div class="pg"><div class="noprint row" style="margin-bottom:14px"><button id="rp">Print / Save as PDF</button><button class="ghost" id="rc">Close</button></div>
+  w.innerHTML=`<div class="pg"><div class="noprint row" style="margin-bottom:14px"><button id="rp">Print / Save as PDF</button><button class="ghost" id="rcl">Close</button></div>
   <div class="hd">${esc(hd)||'<i>Prescription</i>'}</div>
   <div><b>Patient:</b> ${esc(p.name)}${p.age?', '+esc(p.age)+' yrs':''}<br><b>Date:</b> ${fmt(r.date)}</div>
   <h2 style="margin-top:16px">Rx</h2><ol>${(r.items||[]).map(m=>`<li><b>${esc(m.drug)}</b>${m.dose?' &mdash; '+esc(m.dose):''}${m.freq?'<br>'+esc(m.freq):''}${m.dur?' for '+esc(m.dur):''}</li>`).join('')}</ol>
   ${r.notes?`<p style="white-space:pre-wrap"><b>Notes:</b> ${esc(r.notes)}</p>`:''}<div class="sig">Signature</div></div>`;
-  document.body.append(w);$('#rc').onclick=()=>w.remove();$('#rp').onclick=()=>window.print();
-}
-function appts(){
-  view=appts;head('Appointments');$('#new').style.display='';$('#new').textContent='+ Appt';$('#new').onclick=()=>editAppt({});
-  const all=Object.values(mem.appts),now=Date.now(),day=864e5;
-  const up=all.filter(a=>a.date>=now-day/2&&(a.status||'scheduled')==='scheduled').sort((a,b)=>a.date-b.date);
-  const past=all.filter(a=>!up.includes(a)).sort((a,b)=>b.date-a.date).slice(0,30);
-  const row=a=>`<div class="card st-${esc(a.status||'scheduled')}" data-ap="${a.id}" style="cursor:pointer"><b>${fmt(a.date)}</b><div class="mini">${esc((mem.patients[a.pid]||{}).name||'(deleted patient)')} <span class="mute">${esc(a.reason||'')}${a.status&&a.status!=='scheduled'?' · '+esc(a.status):''}</span></div></div>`;
-  $('#app').innerHTML=`<div class="tabs"><button class="ghost" id="t1">Patients</button><button class="on">Appointments</button></div>
-  <div class="sec"><b>Upcoming</b></div>${up.map(row).join('')||'<div class="mute" style="margin:4px 2px">Nothing scheduled.</div>'}
-  ${past.length?`<div class="sec"><b>Past and closed</b></div>${past.map(row).join('')}`:''}`;
-  $('#t1').onclick=()=>list();
-  document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>editAppt({...mem.appts[b.dataset.ap]}));
+  document.body.append(w);$('#rcl').onclick=()=>w.remove();$('#rp').onclick=()=>window.print();
 }
 function editAppt(a){
-  const isNew=!a.id;const id=a.id||uid();const back=()=>a.back==='p'&&a.pid&&mem.patients[a.pid]?patient(a.pid):appts();view=()=>{};
-  const t0=new Date();t0.setMinutes(0,0,0);t0.setHours(t0.getHours()+1);
+  const isNew=!a.id;const id=a.id||uid();const t0=new Date();t0.setMinutes(0,0,0);t0.setHours(t0.getHours()+1);
   a={date:t0.getTime(),status:'scheduled',...a};
-  head(isNew?'New appointment':'Edit appointment',back);$('#new').style.display='none';
   const ps=Object.values(mem.patients).sort((x,y)=>x.name.localeCompare(y.name));
-  $('#app').innerHTML=`<label>Patient</label><select id="pt"><option value="">Choose patient</option>${ps.map(p=>`<option value="${p.id}" ${p.id==a.pid?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
-  <label>Date and time</label><input id="dt" type="datetime-local" value="${dtl(a.date)}">
-  <label>Reason</label><input id="rs" value="${esc(a.reason)}">
+  const W=$('#wrap');
+  W.innerHTML=crumb('Back')+`<div class="ph">${isNew?'New appointment':'Edit appointment'}</div><div class="card"><label style="margin-top:0">Patient</label><select id="pt"><option value="">Choose patient</option>${ps.map(p=>`<option value="${p.id}" ${p.id==a.pid?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+  <label>Date and time</label><input id="dt" type="datetime-local" value="${dtl(a.date)}"><label>Reason</label><input id="rs" value="${esc(a.reason)}">
   <label>Status</label><select id="sx">${['scheduled','done','cancelled'].map(x=>`<option ${x==a.status?'selected':''}>${x}</option>`).join('')}</select>
-  <label>Notes</label><textarea id="nt">${esc(a.notes)}</textarea>
-  <p class="note" id="m"></p><div class="row"><button id="s">Save</button>${isNew?'':'<button class="danger" id="d">Delete</button>'}</div>`;
+  <label>Notes</label><textarea id="nt">${esc(a.notes)}</textarea><p class="err" id="m"></p>
+  <div class="row" style="margin-top:12px"><button id="s">Save</button>${isNew?'':'<button class="danger" id="d">Delete</button>'}</div></div>`;wireBack();
   $('#s').onclick=async()=>{if(!$('#pt').value)return $('#m').textContent='Choose a patient.';
-    await save('appts',{id,pid:$('#pt').value,date:new Date($('#dt').value).getTime()||Date.now(),reason:$('#rs').value,status:$('#sx').value,notes:$('#nt').value});
-    a.back==='p'?patient($('#pt').value):appts()};
+    await save('appts',{id,pid:$('#pt').value,date:new Date($('#dt').value).getTime()||Date.now(),reason:$('#rs').value,status:$('#sx').value,notes:$('#nt').value});back()};
   if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this appointment?'))return;await remove('appts',id);back()};
 }
-async function shrink(file){
-  const bmp=await createImageBitmap(file).catch(()=>null);if(!bmp)return file;
-  const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
-  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
-  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.8));return b&&b.size<file.size?b:file;
+async function settings(){
+  const W=$('#wrap'),bio=bioOK()?await getMeta('bio'):null,cn=await getMeta('clinicName')||'';
+  W.innerHTML=crumb('Back')+`<div class="ph">Settings</div>
+  <div class="card"><b>Sync</b><p class="note" id="ss">${sync.err&&sync.err!=='offline'?'Problem: '+esc(sync.err):sync.last?'Everything is synced. Changes on any device appear on the others within a few seconds.':'Waiting for first sync.'}</p><button class="ghost sm" id="sn">Sync now</button></div>
+  <div class="card"><b>Prescription header</b><p class="note">Printed at the top of each prescription (doctor name, clinic, phone).</p><textarea id="cn" style="min-height:70px">${esc(cn)}</textarea></div>
+  <div class="card"><b>Security</b><p class="note">Your passphrase and recovery code work on every device.</p>
+  <div class="row">${bioOK()?`<button class="ghost sm" id="bio">${bio?'Turn off fingerprint unlock':'Turn on fingerprint unlock (this device)'}</button>`:''}<button class="ghost sm" id="cpw">Change passphrase</button><button class="ghost sm" id="nrc">New recovery code</button></div></div>
+  <div class="row"><button class="ghost" id="lk">Lock now</button></div>`;wireBack();
+  $('#cn').oninput=e=>setMeta('clinicName',e.target.value);$('#sn').onclick=()=>{sync.run();$('#ss').textContent='Syncing…'};
+  $('#cpw').onclick=()=>go({n:'sec',k:'pass'});$('#nrc').onclick=()=>go({n:'sec',k:'code'});$('#lk').onclick=lock;
+  if($('#bio'))$('#bio').onclick=async()=>{try{if(bio){await delMeta('bio');alert('Fingerprint unlock is off.')}else{await bioEnable();alert('Fingerprint unlock is on for this device. Your passphrase and recovery code still work.')}}catch(x){alert('Could not change fingerprint unlock: '+(x&&x.message||'cancelled'))}settings()};
 }
-async function editVisit(v){
-  const isNew=!v.id;v={date:Date.now(),...v};const id=v.id||uid();view=()=>{};
-  head(isNew?'New visit':'Edit visit',()=>patient(v.pid));$('#new').style.display='none';
-  let imgs=Object.values(mem.images).filter(i=>i.vid==id);const removed=[];
-  const dt=new Date(v.date-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
-  const ko=await getMeta('keepOrig');
-  $('#app').innerHTML=`<label>Date</label><input id="dt" type="datetime-local" value="${dt}">
-  <label>Complaint</label><textarea id="c">${esc(v.complaint)}</textarea>
-  <label>Examination</label><textarea id="e">${esc(v.exam)}</textarea>
-  <label>Positive findings in radiology</label><textarea id="r">${esc(v.radio)}</textarea>
-  <label>Radiology images</label><input id="f" type="file" accept="image/*" multiple>
-  <label class="chk"><input type="checkbox" id="orig" ${ko?'checked':''}>Keep original quality (larger)</label>
-  <div class="imgs" id="g"></div>
-  <div class="row" style="margin-top:20px"><button id="s">Save</button>${isNew?'':'<button class="danger" id="d">Delete visit</button>'}</div>`;
-  const draw=()=>{$('#g').innerHTML=imgs.map((i,k)=>`<div><img src="${URL.createObjectURL(i.blob)}"><button data-k="${k}">✕</button></div>`).join('');
-    document.querySelectorAll('#g button').forEach(b=>b.onclick=()=>{const [i]=imgs.splice(+b.dataset.k,1);removed.push(i.id);draw()})};draw();
-  $('#f').onchange=async e=>{for(const f of e.target.files){const b=$('#orig').checked?f:await shrink(f);
-    imgs.push({id:uid(),vid:id,pid:v.pid,blob:b,mime:b.type||'image/jpeg',fresh:1})}e.target.value='';draw()};
-  $('#s').onclick=async()=>{
-    await save('visits',{id,pid:v.pid,date:new Date($('#dt').value).getTime()||Date.now(),complaint:$('#c').value,exam:$('#e').value,radio:$('#r').value});
-    for(const i of imgs)if(i.fresh){delete i.fresh;await save('images',i)}
-    for(const r of removed)await remove('images',r);
-    const p=mem.patients[v.pid];await save('patients',p);patient(v.pid)};
-  if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this visit?'))return;for(const i of imgs)await remove('images',i.id);await remove('visits',id);patient(v.pid)};
-}
-async function backup(){
-  const recs=await allRec();const parts=[];
-  for(const r of recs){const d=new Uint8Array(r.data);const h=enc.encode(JSON.stringify({id:r.id,type:r.type,u:r.u,len:d.length}));
-    const n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,h.length);parts.push(n,h,d)}
-  const meta=enc.encode(JSON.stringify({id:(await getMeta('keyring')).id}));const mn=new Uint8Array(4);new DataView(mn.buffer).setUint32(0,meta.length);
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([mn,meta,...parts]));a.download='clinic-backup-'+new Date().toISOString().slice(0,10)+'.enc';a.click();
-}
-function restore(){
-  const f=document.createElement('input');f.type='file';
-  f.onchange=async()=>{const b=new Uint8Array(await f.files[0].arrayBuffer());let o=0;
-    const rd=()=>{const n=new DataView(b.buffer,b.byteOffset+o).getUint32(0);const h=b.slice(o+4,o+4+n);o+=4+n;return h};
-    const meta=JSON.parse(dec.decode(rd()));
-    if(meta.id!==(await getMeta('keyring')).id){alert('This backup belongs to a different set of devices (different key). Restore only works on a device linked to the same data.');return}
-    while(o<b.length){const h=JSON.parse(dec.decode(rd()));const data=b.slice(o,o+h.len);o+=h.len;
-      const cur=await rq(st('rec').get(h.id));if(!cur||cur.u<h.u)await putRec({id:h.id,type:h.type,u:h.u,data,dirty:1})}
-    await loadAll();sync.soon();list()};f.click();
+function secureForm(kind){
+  const pw=kind==='pass';
+  $('#wrap').innerHTML=crumb('Settings')+`<div class="ph">${pw?'Change passphrase':'New recovery code'}</div><div class="card"><label style="margin-top:0">Current passphrase</label><input id="o" type="password" autocomplete="current-password">${pw?'<label>New passphrase</label><input id="n1" type="password" autocomplete="new-password"><label>Repeat new passphrase</label><input id="n2" type="password" autocomplete="new-password">':'<p class="note">This replaces the old recovery code. The old code stops working.</p>'}<p class="err" id="m"></p><div class="row" style="margin-top:12px"><button id="go">Continue</button></div></div>`;wireBack();
+  $('#go').onclick=async()=>{const vault=await getMeta('vault');let ptr,cur;
+    try{cur=await dPass($('#o').value);ptr=await unwrapPtr(cur.key,vault.w)}catch(e){return $('#m').textContent='Current passphrase is wrong.'}
+    try{
+    if(pw){const a=$('#n1').value,e=passCheck(a,$('#n2').value);if(e)return $('#m').textContent=e;
+      const p=await dPass(a),w=await wrapPtr(p.key,ptr);await ptrPut('p',p.id,w);if(p.id!==cur.id)await ptrDel('p',cur.id);
+      await setMeta('vault',{...vault,pid:p.id,w});alert('Passphrase changed. Other devices keep working. They will ask for the new one next time they lock.');history.back()}
+    else{const code=newCode();
+      showCode(code,async()=>{const c=await dCode(code);const nptr={...ptr,r:c.id},w=await wrapPtr(cur.key,nptr);
+        await ptrPut('rc',c.id,await wrapPtr(c.key,{k:ptr.k,v:ptr.v}));await ptrPut('p',cur.id,w);if(ptr.r&&ptr.r!==c.id)await ptrDel('rc',ptr.r);
+        await setMeta('vault',{...vault,rid:c.id,w});$('#gate').style.display='none';$('#gbox').innerHTML='';$('#shell').style.display='grid';route={n:'settings'};stack=[{n:'home'}];render()})}
+    }catch(x){$('#m').textContent=netMsg(x)}};
 }
 boot();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
