@@ -78,9 +78,24 @@ async function makeKeyring(dek,pass,code,id,u){const sp=rand16(),sr=rand16();
   return {v:4,id,u,sp,wp:b64e(await aesEnc(await deriveKey(pass,b64d(sp)),dek)),sr,wr:b64e(await aesEnc(await deriveKey(normCode(code),b64d(sr)),dek))}}
 async function openKeyring(kr,secret,which){const r=which==='r';
   return aesDec(await deriveKey(r?normCode(secret):secret,b64d(r?kr.sr:kr.sp)),b64d(r?kr.wr:kr.wp))}
-const useDek=async d=>{KEY=await crypto.subtle.importKey('raw',d,'AES-GCM',false,['encrypt','decrypt'])};
+let DEKRAW=null;
+const useDek=async d=>{DEKRAW=d;KEY=await crypto.subtle.importKey('raw',d,'AES-GCM',false,['encrypt','decrypt'])};
 async function rewrapPass(kr,dek,pass){const sp=rand16();return {...kr,u:Date.now(),sp,wp:b64e(await aesEnc(await deriveKey(pass,b64d(sp)),dek))}}
 async function saveKeyring(k){await setMeta('keyring',k);sync.chk=0;if(Drive.ready()&&Drive.valid()){try{await Drive.putKeyring(k)}catch(e){}}}
+const bioOK=()=>!!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create);
+const bioKey=o=>crypto.subtle.importKey('raw',o,'AES-GCM',false,['encrypt','decrypt']);
+async function bioEval(id,salt){
+  const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,allowCredentials:[{type:'public-key',id}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
+  const r=a.getClientExtensionResults().prf;if(!r||!r.results||!r.results.first)throw new Error('This phone did not return the key.');return new Uint8Array(r.results.first)}
+async function bioEnable(){
+  if(!bioOK()||!DEKRAW)throw new Error('This browser cannot do fingerprint unlock.');
+  const salt=crypto.getRandomValues(new Uint8Array(32));
+  const c=await navigator.credentials.create({publicKey:{rp:{name:'Clinic',id:location.hostname},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'clinic',displayName:'Clinic'},challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000,extensions:{prf:{}}}});
+  const x=c.getClientExtensionResults();
+  if(!x.prf||!x.prf.enabled)throw new Error('This phone or browser does not support fingerprint unlock for this app.');
+  const id=new Uint8Array(c.rawId);const out=await bioEval(id,salt);
+  await setMeta('bio',{id:b64e(id),salt:b64e(salt),w:b64e(await aesEnc(await bioKey(out),DEKRAW))})}
+async function bioUnlock(){const b=await getMeta('bio');const out=await bioEval(b64d(b.id),b64d(b.salt));return aesDec(await bioKey(out),b64d(b.w))}
 // record payload: JSON header line + optional binary. Format: 4-byte header length, header JSON, blob bytes
 async function packRec(obj,blob){const h=enc.encode(JSON.stringify(obj));const bb=blob?new Uint8Array(await blob.arrayBuffer()):new Uint8Array(0);
   const out=new Uint8Array(4+h.length+bb.length);new DataView(out.buffer).setUint32(0,h.length);out.set(h,4);out.set(bb,4+h.length);return seal(out)}
@@ -189,7 +204,7 @@ async function boot(){
 }
 function setup(){
   if(Drive.ready()&&!Drive.valid()){head('Welcome');const e=sessionStorage.getItem('gerr');sessionStorage.removeItem('gerr');
-    $('#app').innerHTML=`<div class="card"><b>Step 1: connect Google Drive</b> <span class="note">(v4)</span><p class="note">This links your devices. Sign in with the same Google account on every device. Google may say the app is not verified: tap Advanced, then continue. Your data stays encrypted and unreadable to Google.</p><p class="note" id="m">${e?'Google sign-in did not complete ('+esc(e)+'). Try again.':''}</p><div class="row"><button id="gc">Connect Google Drive</button></div></div>`;
+    $('#app').innerHTML=`<div class="card"><b>Step 1: connect Google Drive</b> <span class="note">(v5)</span><p class="note">This links your devices. Sign in with the same Google account on every device. Google may say the app is not verified: tap Advanced, then continue. Your data stays encrypted and unreadable to Google.</p><p class="note" id="m">${e?'Google sign-in did not complete ('+esc(e)+'). Try again.':''}</p><div class="row"><button id="gc">Connect Google Drive</button></div></div>`;
     $('#gc').onclick=()=>Drive.token(true);return}
   sessionStorage.removeItem('gjust');
   head('Welcome');$('#app').innerHTML='<div class="card"><p class="note">Checking your Google Drive…</p></div>';
@@ -227,13 +242,16 @@ function showCode(code,done){
 }
 function unlock(){
   head('Locked');
-  $('#app').innerHTML=`<div class="card"><label>Passphrase</label><input id="p" type="password" autocomplete="current-password"><p class="note" id="m"></p><div class="row"><button id="go">Unlock</button></div>
+  $('#app').innerHTML=`<div class="card"><label>Passphrase</label><input id="p" type="password" autocomplete="current-password"><p class="note" id="m"></p><div class="row"><button id="go">Unlock</button></div><div class="row" id="bior"></div>
   <p class="note"><a href="#" id="fg">Forgot passphrase? Use recovery code</a><br><a href="#" id="rs">Reset this device</a></p></div>`;
   $('#rs').onclick=e=>{e.preventDefault();if(confirm('Erase the data stored on THIS device and start over? Data already synced to Google Drive is not touched.'))resetLocal()};
   $('#fg').onclick=e=>{e.preventDefault();recover()};
   const go=async()=>{try{await useDek(await openKeyring(await getMeta('keyring'),$('#p').value,'p'))}catch(e){KEY=null;return $('#m').textContent='Wrong passphrase.'}
     await loadAll();start()};
   $('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()};$('#p').focus();
+  if(bioOK())getMeta('bio').then(b=>{if(!b)return;$('#bior').innerHTML='<button class="ghost" id="fp">Unlock with fingerprint</button>';
+    $('#fp').onclick=async()=>{try{await useDek(await bioUnlock())}catch(e){KEY=null;DEKRAW=null;return $('#m').textContent='Fingerprint did not work. Use your passphrase.'}
+      await loadAll();start()}});
 }
 function recover(){
   head('Recovery code',()=>unlock());
@@ -262,7 +280,7 @@ function secureForm(kind){
 }
 function resetLocal(){try{db.close()}catch(e){}indexedDB.deleteDatabase('clinic3').onsuccess=()=>location.reload();}
 function start(){list();sync.start()}
-function lock(){KEY=null;mem={patients:{},visits:{},images:{}};clearInterval(sync.iv);$('#new').style.display='none';$('#menu').style.display='none';$('#st').textContent='';unlock()}
+function lock(){KEY=null;DEKRAW=null;mem={patients:{},visits:{},images:{}};clearInterval(sync.iv);$('#new').style.display='none';$('#menu').style.display='none';$('#st').textContent='';unlock()}
 
 // ===== UI =====
 function head(t,back){$('#title').textContent=t;$('#back').style.display=back?'':'none';$('#back').onclick=back||null;
@@ -275,12 +293,15 @@ function settings(){
   <p class="note">Off: images are resized (max 1600 px) and compressed, about 150 to 400 KB each. On: the original file is stored as is.</p></div>
   <div class="card"><b>Google Drive sync</b><p class="note">${Drive.ready()?'Encrypted data syncs automatically to a hidden app folder in your Google Drive. Google only sees unreadable files.':'Not set up yet. Data stays on this device only.'}</p>
   ${Drive.ready()?'<div class="row"><button id="gs">Connect / sync now</button></div>':''}</div>
-  <div class="card"><b>Security</b><p class="note">Passphrase and recovery code.</p><div class="row"><button class="ghost" id="cpw">Change passphrase</button><button class="ghost" id="nrc">New recovery code</button></div></div>
+  <div class="card"><b>Security</b><p class="note">Passphrase and recovery code.</p><div class="row"><button class="ghost" id="bio" style="display:none"></button></div><div class="row"><button class="ghost" id="cpw">Change passphrase</button><button class="ghost" id="nrc">New recovery code</button></div></div>
   <div class="card"><b>Backup</b><p class="note">Encrypted backup file. Needs your passphrase to open.</p><div class="row"><button class="ghost" id="exp">Download backup</button><button class="ghost" id="imp">Restore backup</button></div></div>
   <div class="row"><button class="ghost" id="lk">Lock now</button></div>`;
   $('#ko').onchange=e=>setMeta('keepOrig',e.target.checked);
   if($('#gs'))$('#gs').onclick=()=>sync.run(true);
-  $('#cpw').onclick=()=>secureForm('pass');$('#nrc').onclick=()=>secureForm('code');$('#lk').onclick=lock;$('#exp').onclick=backup;$('#imp').onclick=restore;});
+  $('#cpw').onclick=()=>secureForm('pass');
+  if(bioOK())getMeta('bio').then(b=>{const e=$('#bio');e.style.display='';e.textContent=b?'Turn off fingerprint unlock':'Turn on fingerprint unlock (this device)';
+    e.onclick=async()=>{try{if(b){await rq(st('meta','readwrite').delete('bio'));alert('Fingerprint unlock is off.')}else{await bioEnable();alert('Fingerprint unlock is on for this device. Your passphrase and recovery code still work.')}}catch(x){alert('Could not change fingerprint unlock: '+(x&&x.message||'cancelled'))}settings()}});
+  $('#nrc').onclick=()=>secureForm('code');$('#lk').onclick=lock;$('#exp').onclick=backup;$('#imp').onclick=restore;});
 }
 function list(q=''){
   view=()=>list(q);head('Patients');$('#new').style.display='';$('#new').textContent='+ New';$('#new').onclick=()=>editPatient();
