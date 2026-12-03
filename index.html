@@ -52,7 +52,7 @@ const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 
 // ===== Local encrypted store (IndexedDB) =====
 let db,KEY,mem={patients:{},visits:{},images:{}};
-const idb=new Promise((res,rej)=>{const o=indexedDB.open('clinic2',1);
+const idb=new Promise((res,rej)=>{const o=indexedDB.open('clinic3',1);
   o.onupgradeneeded=e=>{e.target.result.createObjectStore('rec',{keyPath:'id'});e.target.result.createObjectStore('meta',{keyPath:'k'})};
   o.onsuccess=e=>{db=e.target.result;res()};o.onerror=rej});
 const st=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
@@ -67,10 +67,20 @@ async function deriveKey(pass,salt){
   const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
-async function seal(bytes){const iv=crypto.getRandomValues(new Uint8Array(12));
-  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,bytes));
-  const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return out}
-async function open(bytes){const b=new Uint8Array(bytes);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},KEY,b.slice(12)))}
+async function aesEnc(k,bytes){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,bytes));const o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return o}
+async function aesDec(k,bytes){const b=new Uint8Array(bytes);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)))}
+const seal=b=>aesEnc(KEY,b),open=b=>aesDec(KEY,b);
+const b32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const newCode=()=>{const r=crypto.getRandomValues(new Uint8Array(24));let t='';for(const x of r)t+=b32[x%32];return t.match(/.{4}/g).join('-')};
+const normCode=c=>String(c).toUpperCase().replace(/[^A-Z2-7]/g,'');
+const rand16=()=>b64e(crypto.getRandomValues(new Uint8Array(16)));
+async function makeKeyring(dek,pass,code,id,u){const sp=rand16(),sr=rand16();
+  return {v:4,id,u,sp,wp:b64e(await aesEnc(await deriveKey(pass,b64d(sp)),dek)),sr,wr:b64e(await aesEnc(await deriveKey(normCode(code),b64d(sr)),dek))}}
+async function openKeyring(kr,secret,which){const r=which==='r';
+  return aesDec(await deriveKey(r?normCode(secret):secret,b64d(r?kr.sr:kr.sp)),b64d(r?kr.wr:kr.wp))}
+const useDek=async d=>{KEY=await crypto.subtle.importKey('raw',d,'AES-GCM',false,['encrypt','decrypt'])};
+async function rewrapPass(kr,dek,pass){const sp=rand16();return {...kr,u:Date.now(),sp,wp:b64e(await aesEnc(await deriveKey(pass,b64d(sp)),dek))}}
+async function saveKeyring(k){await setMeta('keyring',k);sync.chk=0;if(Drive.ready()&&Drive.valid()){try{await Drive.putKeyring(k)}catch(e){}}}
 // record payload: JSON header line + optional binary. Format: 4-byte header length, header JSON, blob bytes
 async function packRec(obj,blob){const h=enc.encode(JSON.stringify(obj));const bb=blob?new Uint8Array(await blob.arrayBuffer()):new Uint8Array(0);
   const out=new Uint8Array(4+h.length+bb.length);new DataView(out.buffer).setUint32(0,h.length);out.set(h,4);out.set(bb,4+h.length);return seal(out)}
@@ -121,8 +131,9 @@ const Drive={
     const post=enc.encode(`\r\n--${bd}--`);const body=new Blob([pre,bytes,post]);
     const url=existing?'https://www.googleapis.com/upload/drive/v3/files/'+existing+'?uploadType=multipart':'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
     await this.api(url,{method:existing?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body})},
-  async getSalt(){const l=await this.list();const f=l.find(x=>x.id==='salt');return f?this.get(f):null},
-  async putSalt(s){const l=await this.list();const f=l.find(x=>x.id==='salt');await this.put('salt','salt',1,s,f&&f.fid)}
+  async getKeyring(){const l=await this.list();const f=l.find(x=>x.id==='keyring');return f?JSON.parse(dec.decode(await this.get(f))):null},
+  async putKeyring(k){const l=await this.list();const f=l.find(x=>x.id==='keyring');await this.put('keyring','keyring',k.u,enc.encode(JSON.stringify(k)),f&&f.fid)},
+  async clearOld(){const l=await this.list();if(!l.some(x=>x.id==='salt'))return;for(const f of l)await this.api('https://www.googleapis.com/drive/v3/files/'+f.fid,{method:'DELETE'})}
 };
 const sync={
   t:null,busy:false,
@@ -134,11 +145,13 @@ const sync={
     this.busy=true;this.setS('Syncing…');
     try{
       if(!this.chk){
-        const ls=await getMeta('salt'),rs=await Drive.getSalt();
-        if(!rs)await Drive.putSalt(b64d(ls));
-        else if(b64e(rs)!==ls){this.busy=false;this.setS('Not linked to your other device');
+        const lk=await getMeta('keyring'),rk=await Drive.getKeyring();
+        if(!rk)await Drive.putKeyring(lk);
+        else if(rk.id!==lk.id){this.busy=false;this.setS('Not linked to your other device');
           if(!this.warned){this.warned=1;if(confirm('This device was set up separately from your other device, so their data cannot be shared.\n\nReset THIS device and link it to the data in your Google Drive? Anything saved only on this device will be erased.'))resetLocal()}
           return}
+        else if(rk.u>lk.u)await setMeta('keyring',rk);
+        else if(rk.u<lk.u)await Drive.putKeyring(lk);
         this.chk=1}
       setMeta('gauth',1);
       const remote=new Map((await Drive.list()).map(r=>[r.id,r]));
@@ -149,7 +162,7 @@ const sync={
         if(r.dirty){r.dirty=0;await putRec(r)}
       }
       const local=new Map((await allRec()).map(r=>[r.id,r]));
-      for(const [id,rm] of remote){if(id==='salt')continue;const l=local.get(id);
+      for(const [id,rm] of remote){if(id==='salt'||id==='keyring')continue;const l=local.get(id);
         if(!l||l.u<rm.u){const data=await Drive.get(rm);await putRec({id,type:rm.type,u:rm.u,data,dirty:0});changed=true}}
       if(changed){await loadAll();render()}
       this.setS('Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
@@ -170,51 +183,84 @@ const render=()=>view();
   else sessionStorage.setItem('gerr',p.get('error')||'error');
   history.replaceState(null,'',location.pathname+location.search)}})();
 async function boot(){
-  await idb;
-  const salt=await getMeta('salt');
-  if(!salt)return setup();
+  await idb;try{indexedDB.deleteDatabase('clinic2')}catch(e){}
+  if(!await getMeta('keyring'))return setup();
   unlock();
 }
 function setup(){
   if(Drive.ready()&&!Drive.valid()){head('Welcome');const e=sessionStorage.getItem('gerr');sessionStorage.removeItem('gerr');
-    $('#app').innerHTML=`<div class="card"><b>Step 1: connect Google Drive</b> <span class="note">(v3)</span><p class="note">This links your devices. Sign in with the same Google account on every device. Google may say the app is not verified: tap Advanced, then continue. Your data stays encrypted and unreadable to Google.</p><p class="note" id="m">${e?'Google sign-in did not complete ('+esc(e)+'). Try again.':''}</p><div class="row"><button id="gc">Connect Google Drive</button></div></div>`;
+    $('#app').innerHTML=`<div class="card"><b>Step 1: connect Google Drive</b> <span class="note">(v4)</span><p class="note">This links your devices. Sign in with the same Google account on every device. Google may say the app is not verified: tap Advanced, then continue. Your data stays encrypted and unreadable to Google.</p><p class="note" id="m">${e?'Google sign-in did not complete ('+esc(e)+'). Try again.':''}</p><div class="row"><button id="gc">Connect Google Drive</button></div></div>`;
     $('#gc').onclick=()=>Drive.token(true);return}
   sessionStorage.removeItem('gjust');
+  head('Welcome');$('#app').innerHTML='<div class="card"><p class="note">Checking your Google Drive…</p></div>';
+  (async()=>{let rk=null;
+    if(Drive.ready()){try{await Drive.token(false);rk=await Drive.getKeyring()}
+      catch(e){return $('#app').innerHTML=`<div class="card"><p class="note">Could not reach Google Drive (${esc(e&&e.message||'error')}). Reload the page and connect again.</p></div>`}}
+    if(rk){await setMeta('keyring',rk);return unlock()}
+    newSetup()})();
+}
+function newSetup(){
   head('Welcome');
-  $('#app').innerHTML=`<div class="card"><b>Set your passphrase</b><p class="note">Everything is encrypted on this device with this passphrase before it is saved or synced. Nobody can read your data without it, and it cannot be recovered if forgotten. Use the same passphrase on your other device.</p>
+  $('#app').innerHTML=`<div class="card"><b>Set your passphrase</b><p class="note">Everything is encrypted on this device with this passphrase before it is saved or synced. Nobody can read your data without it. Next you will get a recovery code, in case you forget the passphrase.</p>
   <label>Passphrase</label><input id="p1" type="password" autocomplete="new-password"><label>Repeat passphrase</label><input id="p2" type="password" autocomplete="new-password">
   <p class="note" id="m"></p><div class="row"><button id="go">Continue</button></div></div>`;
   $('#go').onclick=async()=>{const a=$('#p1').value;
     if(a.length<10)return $('#m').textContent='Use at least 10 characters.';
     if(a!==$('#p2').value)return $('#m').textContent='Passphrases do not match.';
     $('#m').textContent='Preparing…';
-    let salt=null;
-    if(Drive.ready()){
-      try{await Drive.token(false);salt=await Drive.getSalt()}
-      catch(e){return $('#m').textContent='Could not reach Google Drive ('+(e&&e.message||'error')+'). Reload the page and connect again.'}
-    }  // existing account from other device
-    const existing=!!salt;if(!salt){salt=crypto.getRandomValues(new Uint8Array(16))}
-    KEY=await deriveKey(a,salt);
-    if(existing){ // verify against remote data
-      const l=await Drive.list();const probe=l.find(x=>x.id!=='salt');
-      if(probe){try{await open(await Drive.get(probe))}catch(e){KEY=null;return $('#m').textContent='That passphrase does not match your other device.'}}}
-    await setMeta('salt',b64e(salt));
-    await setMeta('check',b64e(await seal(enc.encode('ok'))));
-    if(!existing&&Drive.ready()){try{await Drive.putSalt(salt)}catch(e){}}
-    await loadAll();start()};
+    const dek=crypto.getRandomValues(new Uint8Array(32)),code=newCode();
+    const kr=await makeKeyring(dek,a,code,uid(),Date.now());
+    showCode(code,async()=>{
+      await setMeta('keyring',kr);await useDek(dek);
+      if(Drive.ready()){try{await Drive.clearOld();await Drive.putKeyring(kr)}catch(e){alert('Could not save the key to Google Drive ('+(e&&e.message)+'). Other devices cannot join until it syncs.')}}
+      await loadAll();start()})};
+}
+function showCode(code,done){
+  head('Recovery code');
+  $('#app').innerHTML=`<div class="card"><b>Your recovery code</b><p class="note">Write it on paper or print it, and keep it somewhere private and safe, not on this phone or laptop. It is shown only once. If you forget your passphrase, this code is the only way back in. Anyone who holds this code can read your patient records.</p>
+  <div id="code" style="font:600 20px/1.6 ui-monospace,monospace;letter-spacing:1px;text-align:center;margin:14px 0;user-select:all">${code}</div>
+  <div class="row"><button class="ghost" id="pr">Print</button><button class="ghost" id="cp">Copy</button></div>
+  <label>Type the code here to confirm you saved it</label><input id="cc" autocapitalize="characters" autocomplete="off"><p class="note" id="m"></p><div class="row"><button id="fin">Finish</button></div></div>`;
+  $('#pr').onclick=()=>{const w=window.open('','_blank');if(!w){alert('Printing is blocked here. Write the code down by hand.');return}w.document.write('<pre style="font-size:26px">Clinic app recovery code\n\n'+code+'</pre>');w.document.close();w.print()};
+  $('#cp').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(code).then(()=>$('#m').textContent='Copied. Put it somewhere safe, then clear the clipboard.')};
+  $('#fin').onclick=()=>{if(normCode($('#cc').value)!==normCode(code))return $('#m').textContent='That does not match the code above.';done()};
 }
 function unlock(){
   head('Locked');
-  $('#app').innerHTML=`<div class="card"><label>Passphrase</label><input id="p" type="password" autocomplete="current-password"><p class="note" id="m"></p><div class="row"><button id="go">Unlock</button><button class="ghost" id="rs">Reset this device</button></div></div>`;
-  $('#rs').onclick=()=>{if(confirm('Erase the data stored on THIS device and start over? Data already synced to Google Drive is not touched.'))resetLocal()};
-  const go=async()=>{try{
-      KEY=await deriveKey($('#p').value,b64d(await getMeta('salt')));
-      await open(b64d(await getMeta('check')));
-    }catch(e){KEY=null;return $('#m').textContent='Wrong passphrase.'}
+  $('#app').innerHTML=`<div class="card"><label>Passphrase</label><input id="p" type="password" autocomplete="current-password"><p class="note" id="m"></p><div class="row"><button id="go">Unlock</button></div>
+  <p class="note"><a href="#" id="fg">Forgot passphrase? Use recovery code</a><br><a href="#" id="rs">Reset this device</a></p></div>`;
+  $('#rs').onclick=e=>{e.preventDefault();if(confirm('Erase the data stored on THIS device and start over? Data already synced to Google Drive is not touched.'))resetLocal()};
+  $('#fg').onclick=e=>{e.preventDefault();recover()};
+  const go=async()=>{try{await useDek(await openKeyring(await getMeta('keyring'),$('#p').value,'p'))}catch(e){KEY=null;return $('#m').textContent='Wrong passphrase.'}
     await loadAll();start()};
   $('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()};$('#p').focus();
 }
-function resetLocal(){try{db.close()}catch(e){}indexedDB.deleteDatabase('clinic2').onsuccess=()=>location.reload();}
+function recover(){
+  head('Recovery code',()=>unlock());
+  $('#app').innerHTML=`<div class="card"><label>Recovery code</label><input id="rc" autocapitalize="characters" autocomplete="off"><label>New passphrase</label><input id="n1" type="password" autocomplete="new-password"><label>Repeat new passphrase</label><input id="n2" type="password" autocomplete="new-password"><p class="note" id="m"></p><div class="row"><button id="go">Recover</button></div></div>`;
+  $('#go').onclick=async()=>{const a=$('#n1').value;
+    if(a.length<10)return $('#m').textContent='Use at least 10 characters.';
+    if(a!==$('#n2').value)return $('#m').textContent='Passphrases do not match.';
+    const kr=await getMeta('keyring');let dek;
+    try{dek=await openKeyring(kr,$('#rc').value,'r')}catch(e){return $('#m').textContent='That recovery code does not match.'}
+    $('#m').textContent='Working…';
+    await saveKeyring(await rewrapPass(kr,dek,a));await useDek(dek);await loadAll();start()};
+}
+function secureForm(kind){
+  const pw=kind==='pass';
+  head(pw?'Change passphrase':'New recovery code',()=>settings());
+  $('#app').innerHTML=`<div class="card"><label>Current passphrase</label><input id="o" type="password" autocomplete="current-password">${pw?'<label>New passphrase</label><input id="n1" type="password" autocomplete="new-password"><label>Repeat new passphrase</label><input id="n2" type="password" autocomplete="new-password">':'<p class="note">This replaces the old recovery code. The old code stops working.</p>'}<p class="note" id="m"></p><div class="row"><button id="go">Continue</button></div></div>`;
+  $('#go').onclick=async()=>{const kr=await getMeta('keyring');let dek;
+    try{dek=await openKeyring(kr,$('#o').value,'p')}catch(e){return $('#m').textContent='Current passphrase is wrong.'}
+    if(pw){const a=$('#n1').value;
+      if(a.length<10)return $('#m').textContent='Use at least 10 characters.';
+      if(a!==$('#n2').value)return $('#m').textContent='Passphrases do not match.';
+      await saveKeyring(await rewrapPass(kr,dek,a));alert('Passphrase changed. Your other devices will ask for the new one the next time they unlock after syncing.');settings()}
+    else{const code=newCode(),sr=rand16();
+      const k2={...kr,u:Date.now(),sr,wr:b64e(await aesEnc(await deriveKey(normCode(code),b64d(sr)),dek))};
+      showCode(code,async()=>{await saveKeyring(k2);settings()})}}
+}
+function resetLocal(){try{db.close()}catch(e){}indexedDB.deleteDatabase('clinic3').onsuccess=()=>location.reload();}
 function start(){list();sync.start()}
 function lock(){KEY=null;mem={patients:{},visits:{},images:{}};clearInterval(sync.iv);$('#new').style.display='none';$('#menu').style.display='none';$('#st').textContent='';unlock()}
 
@@ -229,11 +275,12 @@ function settings(){
   <p class="note">Off: images are resized (max 1600 px) and compressed, about 150 to 400 KB each. On: the original file is stored as is.</p></div>
   <div class="card"><b>Google Drive sync</b><p class="note">${Drive.ready()?'Encrypted data syncs automatically to a hidden app folder in your Google Drive. Google only sees unreadable files.':'Not set up yet. Data stays on this device only.'}</p>
   ${Drive.ready()?'<div class="row"><button id="gs">Connect / sync now</button></div>':''}</div>
+  <div class="card"><b>Security</b><p class="note">Passphrase and recovery code.</p><div class="row"><button class="ghost" id="cpw">Change passphrase</button><button class="ghost" id="nrc">New recovery code</button></div></div>
   <div class="card"><b>Backup</b><p class="note">Encrypted backup file. Needs your passphrase to open.</p><div class="row"><button class="ghost" id="exp">Download backup</button><button class="ghost" id="imp">Restore backup</button></div></div>
   <div class="row"><button class="ghost" id="lk">Lock now</button></div>`;
   $('#ko').onchange=e=>setMeta('keepOrig',e.target.checked);
   if($('#gs'))$('#gs').onclick=()=>sync.run(true);
-  $('#lk').onclick=lock;$('#exp').onclick=backup;$('#imp').onclick=restore;});
+  $('#cpw').onclick=()=>secureForm('pass');$('#nrc').onclick=()=>secureForm('code');$('#lk').onclick=lock;$('#exp').onclick=backup;$('#imp').onclick=restore;});
 }
 function list(q=''){
   view=()=>list(q);head('Patients');$('#new').style.display='';$('#new').textContent='+ New';$('#new').onclick=()=>editPatient();
@@ -304,7 +351,7 @@ async function backup(){
   const recs=await allRec();const parts=[];
   for(const r of recs){const d=new Uint8Array(r.data);const h=enc.encode(JSON.stringify({id:r.id,type:r.type,u:r.u,len:d.length}));
     const n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,h.length);parts.push(n,h,d)}
-  const meta=enc.encode(JSON.stringify({salt:await getMeta('salt'),check:await getMeta('check')}));const mn=new Uint8Array(4);new DataView(mn.buffer).setUint32(0,meta.length);
+  const meta=enc.encode(JSON.stringify({id:(await getMeta('keyring')).id}));const mn=new Uint8Array(4);new DataView(mn.buffer).setUint32(0,meta.length);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([mn,meta,...parts]));a.download='clinic-backup-'+new Date().toISOString().slice(0,10)+'.enc';a.click();
 }
 function restore(){
@@ -312,7 +359,7 @@ function restore(){
   f.onchange=async()=>{const b=new Uint8Array(await f.files[0].arrayBuffer());let o=0;
     const rd=()=>{const n=new DataView(b.buffer,b.byteOffset+o).getUint32(0);const h=b.slice(o+4,o+4+n);o+=4+n;return h};
     const meta=JSON.parse(dec.decode(rd()));
-    if(meta.salt!==await getMeta('salt')){alert('This backup was made with a different passphrase or device set. Restore is only supported on a device using the same passphrase.');return}
+    if(meta.id!==(await getMeta('keyring')).id){alert('This backup belongs to a different set of devices (different key). Restore only works on a device linked to the same data.');return}
     while(o<b.length){const h=JSON.parse(dec.decode(rd()));const data=b.slice(o,o+h.len);o+=h.len;
       const cur=await rq(st('rec').get(h.id));if(!cur||cur.u<h.u)await putRec({id:h.id,type:h.type,u:h.u,data,dirty:1})}
     await loadAll();sync.soon();list()};f.click();
