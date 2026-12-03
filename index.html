@@ -35,6 +35,19 @@ label.chk input{width:auto}
 .viewer{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9;gap:10px}
 .viewer img{max-width:96%;max-height:88%}
 .viewer a{color:#fff}
+.tabs{display:flex;gap:8px;margin:2px 0 8px}.tabs button{flex:1}.tabs button.on{background:var(--acc);color:#fff;border:1px solid var(--acc)}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 4px}.sec b{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.sec button{padding:6px 12px}
+.mini{font-size:14px;margin:3px 0}.mute{color:var(--mute);font-size:13px}
+.st-done{opacity:.6}.st-cancelled{opacity:.5;text-decoration:line-through}
+.med{display:grid;grid-template-columns:1fr 1fr;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0;background:#fcfbf9}
+.med input:first-child{grid-column:1/3}.med button{grid-column:1/3;padding:5px}
+.rxview{position:fixed;inset:0;background:#fff;color:#000;z-index:20;overflow:auto;padding:22px}
+.rxview .pg{max-width:680px;margin:0 auto}
+.rxview h2{margin:0 0 2px}.rxview .hd{border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:14px;white-space:pre-wrap}
+.rxview ol{padding-left:20px}.rxview li{margin:8px 0}
+.rxview .sig{margin-top:60px;border-top:1px solid #000;width:200px;padding-top:4px;font-size:13px}
+@media print{body>*:not(.rxview){display:none!important}.rxview{position:static;overflow:visible}.noprint{display:none!important}}
 </style></head><body>
 <header><button id="back" style="display:none">‹</button><h1 id="title">Clinic</h1><span id="st"></span><button id="new" style="display:none">+ New</button><button id="menu" style="display:none">⋯</button></header>
 <main id="app"></main>
@@ -51,7 +64,7 @@ const b64e=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 
 // ===== Local encrypted store (IndexedDB) =====
-let db,KEY,mem={patients:{},visits:{},images:{}};
+let db,KEY,mem={patients:{},visits:{},images:{},rx:{},appts:{}};
 const idb=new Promise((res,rej)=>{const o=indexedDB.open('clinic3',1);
   o.onupgradeneeded=e=>{e.target.result.createObjectStore('rec',{keyPath:'id'});e.target.result.createObjectStore('meta',{keyPath:'k'})};
   o.onsuccess=e=>{db=e.target.result;res()};o.onerror=rej});
@@ -116,8 +129,8 @@ async function remove(type,id){
   await putRec({id,type,u,data:await packRec({id,type,u,del:1}),dirty:1});sync.soon();
 }
 async function loadAll(){
-  mem={patients:{},visits:{},images:{}};
-  for(const r of await allRec()){const o=await unpackRec(r.data);if(!o.del)mem[r.type][r.id]=o}
+  mem={patients:{},visits:{},images:{},rx:{},appts:{}};
+  for(const r of await allRec()){if(!mem[r.type])continue;const o=await unpackRec(r.data);if(!o.del)mem[r.type][r.id]=o}
 }
 
 // ===== Sync (Google Drive hidden app folder, ciphertext only) =====
@@ -204,7 +217,7 @@ async function boot(){
 }
 function setup(){
   if(Drive.ready()&&!Drive.valid()){head('Welcome');const e=sessionStorage.getItem('gerr');sessionStorage.removeItem('gerr');
-    $('#app').innerHTML=`<div class="card"><b>Step 1: connect Google Drive</b> <span class="note">(v5)</span><p class="note">This links your devices. Sign in with the same Google account on every device. Google may say the app is not verified: tap Advanced, then continue. Your data stays encrypted and unreadable to Google.</p><p class="note" id="m">${e?'Google sign-in did not complete ('+esc(e)+'). Try again.':''}</p><div class="row"><button id="gc">Connect Google Drive</button></div></div>`;
+    $('#app').innerHTML=`<div class="card"><b>Step 1: connect Google Drive</b> <span class="note">(v6)</span><p class="note">This links your devices. Sign in with the same Google account on every device. Google may say the app is not verified: tap Advanced, then continue. Your data stays encrypted and unreadable to Google.</p><p class="note" id="m">${e?'Google sign-in did not complete ('+esc(e)+'). Try again.':''}</p><div class="row"><button id="gc">Connect Google Drive</button></div></div>`;
     $('#gc').onclick=()=>Drive.token(true);return}
   sessionStorage.removeItem('gjust');
   head('Welcome');$('#app').innerHTML='<div class="card"><p class="note">Checking your Google Drive…</p></div>';
@@ -280,7 +293,7 @@ function secureForm(kind){
 }
 function resetLocal(){try{db.close()}catch(e){}indexedDB.deleteDatabase('clinic3').onsuccess=()=>location.reload();}
 function start(){list();sync.start()}
-function lock(){KEY=null;DEKRAW=null;mem={patients:{},visits:{},images:{}};clearInterval(sync.iv);$('#new').style.display='none';$('#menu').style.display='none';$('#st').textContent='';unlock()}
+function lock(){KEY=null;DEKRAW=null;mem={patients:{},visits:{},images:{},rx:{},appts:{}};clearInterval(sync.iv);$('#new').style.display='none';$('#menu').style.display='none';$('#st').textContent='';unlock()}
 
 // ===== UI =====
 function head(t,back){$('#title').textContent=t;$('#back').style.display=back?'':'none';$('#back').onclick=back||null;
@@ -293,9 +306,11 @@ function settings(){
   <p class="note">Off: images are resized (max 1600 px) and compressed, about 150 to 400 KB each. On: the original file is stored as is.</p></div>
   <div class="card"><b>Google Drive sync</b><p class="note">${Drive.ready()?'Encrypted data syncs automatically to a hidden app folder in your Google Drive. Google only sees unreadable files.':'Not set up yet. Data stays on this device only.'}</p>
   ${Drive.ready()?'<div class="row"><button id="gs">Connect / sync now</button></div>':''}</div>
+  <div class="card"><b>Prescription header</b><p class="note">Printed at the top of each prescription (doctor name, clinic, phone).</p><textarea id="cn" style="min-height:70px"></textarea></div>
   <div class="card"><b>Security</b><p class="note">Passphrase and recovery code.</p><div class="row"><button class="ghost" id="bio" style="display:none"></button></div><div class="row"><button class="ghost" id="cpw">Change passphrase</button><button class="ghost" id="nrc">New recovery code</button></div></div>
   <div class="card"><b>Backup</b><p class="note">Encrypted backup file. Needs your passphrase to open.</p><div class="row"><button class="ghost" id="exp">Download backup</button><button class="ghost" id="imp">Restore backup</button></div></div>
   <div class="row"><button class="ghost" id="lk">Lock now</button></div>`;
+  getMeta('clinicName').then(v=>{$('#cn').value=v||''});$('#cn').oninput=e=>setMeta('clinicName',e.target.value);
   $('#ko').onchange=e=>setMeta('keepOrig',e.target.checked);
   if($('#gs'))$('#gs').onclick=()=>sync.run(true);
   $('#cpw').onclick=()=>secureForm('pass');
@@ -306,8 +321,9 @@ function settings(){
 function list(q=''){
   view=()=>list(q);head('Patients');$('#new').style.display='';$('#new').textContent='+ New';$('#new').onclick=()=>editPatient();
   const ps=Object.values(mem.patients).sort((a,b)=>b.u-a.u).filter(p=>p.name.toLowerCase().includes(q.toLowerCase()));
-  $('#app').innerHTML=`<input id="q" placeholder="Search patients" value="${esc(q)}">`+
+  $('#app').innerHTML=`<div class="tabs"><button class="on">Patients</button><button class="ghost" id="t2">Appointments</button></div><input id="q" placeholder="Search patients" value="${esc(q)}">`+
    (ps.map(p=>`<div class="card pt" data-id="${p.id}"><div><b>${esc(p.name)}</b><br><span>${p.age?esc(p.age)+' yrs':''}</span></div><span>›</span></div>`).join('')||'<div class="empty">No patients yet. Tap + New.</div>');
+  $('#t2').onclick=()=>appts();
   $('#q').oninput=e=>{const v=e.target.value;list(v);const i=$('#q');i.focus();i.setSelectionRange(v.length,v.length)};
   document.querySelectorAll('.pt').forEach(el=>el.onclick=()=>patient(el.dataset.id));
 }
@@ -320,6 +336,8 @@ function editPatient(p={}){
   if(p.id)$('#d').onclick=async()=>{if(!confirm('Delete this patient and all visits and images?'))return;
     for(const v of Object.values(mem.visits).filter(v=>v.pid==p.id))await remove('visits',v.id);
     for(const i of Object.values(mem.images).filter(i=>i.pid==p.id))await remove('images',i.id);
+    for(const r of Object.values(mem.rx).filter(r=>r.pid==p.id))await remove('rx',r.id);
+    for(const r of Object.values(mem.appts).filter(r=>r.pid==p.id))await remove('appts',r.id);
     await remove('patients',p.id);list()};
 }
 function patient(id){
@@ -333,9 +351,75 @@ function patient(id){
    ${v.exam?`<div class="tag">Examination</div><p>${esc(v.exam)}</p>`:''}
    ${v.radio?`<div class="tag">Radiology findings</div><p>${esc(v.radio)}</p>`:''}
    <div class="imgs">${mi.map(i=>{const u=URL.createObjectURL(i.blob);urls.push(u);return `<div><img data-v="1" src="${u}"></div>`}).join('')}</div></div>`}).join('')||'<div class="empty">No visits yet. Tap + Visit.</div>');
+  const rxs=Object.values(mem.rx).filter(r=>r.pid==id).sort((a,b)=>b.date-a.date);
+  const aps=Object.values(mem.appts).filter(r=>r.pid==id).sort((a,b)=>b.date-a.date);
+  $('#app').insertAdjacentHTML('beforeend',`<div class="sec"><b>Prescriptions</b><button class="ghost" id="nrx">+ Rx</button></div>`+
+    (rxs.map(r=>`<div class="card"><div class="row"><div><b>${fmt(r.date)}</b></div><button class="ghost fit" data-px="${r.id}">Print</button><button class="ghost fit" data-rx="${r.id}">Edit</button></div>${(r.items||[]).map(m=>`<div class="mini">${esc(m.drug)} <span class="mute">${esc([m.dose,m.freq,m.dur].filter(Boolean).join(' · '))}</span></div>`).join('')}</div>`).join('')||'<div class="mute" style="margin:4px 2px">None yet.</div>')+
+    `<div class="sec"><b>Appointments</b><button class="ghost" id="nap">+ Appt</button></div>`+
+    (aps.map(r=>`<div class="card st-${esc(r.status||'scheduled')}" data-ap="${r.id}" style="cursor:pointer"><b>${fmt(r.date)}</b><div class="mini">${esc(r.reason||'')} <span class="mute">${esc(r.status||'scheduled')}</span></div></div>`).join('')||'<div class="mute" style="margin:4px 2px">None yet.</div>'));
+  $('#nrx').onclick=()=>editRx({pid:id});$('#nap').onclick=()=>editAppt({pid:id,back:'p'});
+  document.querySelectorAll('[data-rx]').forEach(b=>b.onclick=()=>editRx(mem.rx[b.dataset.rx]));
+  document.querySelectorAll('[data-px]').forEach(b=>b.onclick=()=>printRx(mem.rx[b.dataset.px]));
+  document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>editAppt({...mem.appts[b.dataset.ap],back:'p'}));
   $('#ep').onclick=()=>editPatient(p);
   document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>editVisit(vs.find(v=>v.id==b.dataset.e)));
   document.querySelectorAll('img[data-v]').forEach(i=>i.onclick=()=>{const w=document.createElement('div');w.className='viewer';w.innerHTML=`<img src="${i.src}"><a href="${i.src}" download="radiology.jpg">Save image</a>`;w.onclick=e=>{if(e.target.tagName!=='A')w.remove()};document.body.append(w)});
+}
+const dtl=ms=>new Date(ms-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+function editRx(r){
+  const isNew=!r.id;r={date:Date.now(),items:[{}],...r};const id=r.id||uid();let items=r.items.map(m=>({...m}));view=()=>{};
+  head(isNew?'New prescription':'Edit prescription',()=>patient(r.pid));$('#new').style.display='none';
+  $('#app').innerHTML=`<label>Date</label><input id="dt" type="datetime-local" value="${dtl(r.date)}"><div id="ml"></div>
+  <div class="row" style="margin-top:6px"><button class="ghost" id="am">+ Add medicine</button></div>
+  <label>Notes / advice</label><textarea id="nt">${esc(r.notes)}</textarea>
+  <div class="row" style="margin-top:20px"><button id="s">Save</button><button class="ghost" id="pp">Save and print</button>${isNew?'':'<button class="danger" id="d">Delete</button>'}</div>`;
+  const draw=()=>{$('#ml').innerHTML=items.map((m,k)=>`<div class="med"><input data-k="${k}" data-f="drug" placeholder="Medicine" value="${esc(m.drug)}"><input data-k="${k}" data-f="dose" placeholder="Dose" value="${esc(m.dose)}"><input data-k="${k}" data-f="freq" placeholder="How often" value="${esc(m.freq)}"><input data-k="${k}" data-f="dur" placeholder="For how long" value="${esc(m.dur)}"><button class="ghost" data-x="${k}">Remove</button></div>`).join('');
+    document.querySelectorAll('#ml input').forEach(i=>i.oninput=()=>{items[+i.dataset.k][i.dataset.f]=i.value});
+    document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.x,1);draw()})};draw();
+  $('#am').onclick=()=>{items.push({});draw();};
+  const go=async print=>{const o={id,pid:r.pid,date:new Date($('#dt').value).getTime()||Date.now(),items:items.filter(m=>(m.drug||'').trim()),notes:$('#nt').value};
+    await save('rx',o);if(print){patient(r.pid);printRx(mem.rx[id])}else patient(r.pid)};
+  $('#s').onclick=()=>go(false);$('#pp').onclick=()=>go(true);
+  if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this prescription?'))return;await remove('rx',id);patient(r.pid)};
+}
+async function printRx(r){
+  const p=mem.patients[r.pid]||{};const hd=(await getMeta('clinicName'))||'';
+  const w=document.createElement('div');w.className='rxview';
+  w.innerHTML=`<div class="pg"><div class="noprint row" style="margin-bottom:14px"><button id="rp">Print / Save as PDF</button><button class="ghost" id="rc">Close</button></div>
+  <div class="hd">${esc(hd)||'<i>Prescription</i>'}</div>
+  <div><b>Patient:</b> ${esc(p.name)}${p.age?', '+esc(p.age)+' yrs':''}<br><b>Date:</b> ${fmt(r.date)}</div>
+  <h2 style="margin-top:16px">Rx</h2><ol>${(r.items||[]).map(m=>`<li><b>${esc(m.drug)}</b>${m.dose?' &mdash; '+esc(m.dose):''}${m.freq?'<br>'+esc(m.freq):''}${m.dur?' for '+esc(m.dur):''}</li>`).join('')}</ol>
+  ${r.notes?`<p style="white-space:pre-wrap"><b>Notes:</b> ${esc(r.notes)}</p>`:''}<div class="sig">Signature</div></div>`;
+  document.body.append(w);$('#rc').onclick=()=>w.remove();$('#rp').onclick=()=>window.print();
+}
+function appts(){
+  view=appts;head('Appointments');$('#new').style.display='';$('#new').textContent='+ Appt';$('#new').onclick=()=>editAppt({});
+  const all=Object.values(mem.appts),now=Date.now(),day=864e5;
+  const up=all.filter(a=>a.date>=now-day/2&&(a.status||'scheduled')==='scheduled').sort((a,b)=>a.date-b.date);
+  const past=all.filter(a=>!up.includes(a)).sort((a,b)=>b.date-a.date).slice(0,30);
+  const row=a=>`<div class="card st-${esc(a.status||'scheduled')}" data-ap="${a.id}" style="cursor:pointer"><b>${fmt(a.date)}</b><div class="mini">${esc((mem.patients[a.pid]||{}).name||'(deleted patient)')} <span class="mute">${esc(a.reason||'')}${a.status&&a.status!=='scheduled'?' · '+esc(a.status):''}</span></div></div>`;
+  $('#app').innerHTML=`<div class="tabs"><button class="ghost" id="t1">Patients</button><button class="on">Appointments</button></div>
+  <div class="sec"><b>Upcoming</b></div>${up.map(row).join('')||'<div class="mute" style="margin:4px 2px">Nothing scheduled.</div>'}
+  ${past.length?`<div class="sec"><b>Past and closed</b></div>${past.map(row).join('')}`:''}`;
+  $('#t1').onclick=()=>list();
+  document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>editAppt({...mem.appts[b.dataset.ap]}));
+}
+function editAppt(a){
+  const isNew=!a.id;const id=a.id||uid();const back=()=>a.back==='p'&&a.pid&&mem.patients[a.pid]?patient(a.pid):appts();view=()=>{};
+  const t0=new Date();t0.setMinutes(0,0,0);t0.setHours(t0.getHours()+1);
+  a={date:t0.getTime(),status:'scheduled',...a};
+  head(isNew?'New appointment':'Edit appointment',back);$('#new').style.display='none';
+  const ps=Object.values(mem.patients).sort((x,y)=>x.name.localeCompare(y.name));
+  $('#app').innerHTML=`<label>Patient</label><select id="pt"><option value="">Choose patient</option>${ps.map(p=>`<option value="${p.id}" ${p.id==a.pid?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+  <label>Date and time</label><input id="dt" type="datetime-local" value="${dtl(a.date)}">
+  <label>Reason</label><input id="rs" value="${esc(a.reason)}">
+  <label>Status</label><select id="sx">${['scheduled','done','cancelled'].map(x=>`<option ${x==a.status?'selected':''}>${x}</option>`).join('')}</select>
+  <label>Notes</label><textarea id="nt">${esc(a.notes)}</textarea>
+  <p class="note" id="m"></p><div class="row"><button id="s">Save</button>${isNew?'':'<button class="danger" id="d">Delete</button>'}</div>`;
+  $('#s').onclick=async()=>{if(!$('#pt').value)return $('#m').textContent='Choose a patient.';
+    await save('appts',{id,pid:$('#pt').value,date:new Date($('#dt').value).getTime()||Date.now(),reason:$('#rs').value,status:$('#sx').value,notes:$('#nt').value});
+    a.back==='p'?patient($('#pt').value):appts()};
+  if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this appointment?'))return;await remove('appts',id);back()};
 }
 async function shrink(file){
   const bmp=await createImageBitmap(file).catch(()=>null);if(!bmp)return file;
