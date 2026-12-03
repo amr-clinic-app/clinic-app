@@ -99,14 +99,13 @@ async function loadAll(){
 const Drive={
   tok:null,exp:0,
   ready(){return !!GOOGLE_CLIENT_ID},
+  valid(){try{const o=JSON.parse(sessionStorage.getItem('gtok')||'null');return !!(o&&Date.now()<o.exp)}catch(e){return false}},
   async token(interactive){
-    if(this.tok&&Date.now()<this.exp)return this.tok;
-    if(!window.google)await new Promise((r,j)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=r;s.onerror=j;document.head.append(s)});
-    return new Promise((res,rej)=>{
-      const c=google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.appdata',
-        prompt:interactive?'consent':'',callback:r=>{if(r.error)return rej(new Error(r.error));this.tok=r.access_token;this.exp=Date.now()+(r.expires_in-60)*1000;setMeta('gauth',1);res(this.tok)},
-        error_callback:e=>rej(new Error(e.type||'auth'))});
-      c.requestAccessToken();});
+    try{const o=JSON.parse(sessionStorage.getItem('gtok')||'null');if(o&&Date.now()<o.exp)return o.t}catch(e){}
+    if(!interactive)throw new Error('Reconnect Google (tap here)');
+    const red=location.hostname.endsWith('github.io')?'https://amr-clinic-app.github.io/clinic-app/':location.origin+location.pathname;
+    location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:GOOGLE_CLIENT_ID,redirect_uri:red,response_type:'token',scope:'https://www.googleapis.com/auth/drive.appdata',include_granted_scopes:'true',prompt:'consent'});
+    return new Promise(()=>{});
   },
   async api(url,opt={},interactive){const t=await this.token(interactive);
     const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});
@@ -131,7 +130,7 @@ const sync={
   soon(){clearTimeout(this.t);this.t=setTimeout(()=>this.run(),1500)},
   async run(interactive){
     if(!KEY||!Drive.ready()||this.busy||!navigator.onLine)return;
-    if(!interactive&&!await getMeta('gauth'))return;
+    if(!interactive&&!Drive.valid()&&!await getMeta('gauth'))return;
     this.busy=true;this.setS('Syncing…');
     try{
       if(!this.chk){
@@ -141,6 +140,7 @@ const sync={
           if(!this.warned){this.warned=1;if(confirm('This device was set up separately from your other device, so their data cannot be shared.\n\nReset THIS device and link it to the data in your Google Drive? Anything saved only on this device will be erased.'))resetLocal()}
           return}
         this.chk=1}
+      setMeta('gauth',1);
       const remote=new Map((await Drive.list()).map(r=>[r.id,r]));
       let changed=false;
       for(const r of await allRec()){
@@ -159,12 +159,16 @@ const sync={
   start(){this.run();clearInterval(this.iv);this.iv=setInterval(()=>this.run(),30000)}
 };
 addEventListener('online',()=>sync.run());
+document.addEventListener('click',e=>{if(e.target.id==='st'&&/Reconnect/i.test(e.target.textContent))sync.run(true)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync.run()});
 
 // ===== Unlock / setup =====
 let view=()=>{};
 const render=()=>view();
-if(GOOGLE_CLIENT_ID){const g=document.createElement('script');g.src='https://accounts.google.com/gsi/client';document.head.append(g)}
+(function(){const h=location.hash;if(h.includes('access_token=')||h.includes('error=')){const p=new URLSearchParams(h.slice(1));
+  if(p.get('access_token')){sessionStorage.setItem('gtok',JSON.stringify({t:p.get('access_token'),exp:Date.now()+(+p.get('expires_in')||3600)*1000-60000}));sessionStorage.setItem('gjust','1')}
+  else sessionStorage.setItem('gerr',p.get('error')||'error');
+  history.replaceState(null,'',location.pathname+location.search)}})();
 async function boot(){
   await idb;
   const salt=await getMeta('salt');
@@ -172,6 +176,10 @@ async function boot(){
   unlock();
 }
 function setup(){
+  if(Drive.ready()&&!Drive.valid()){head('Welcome');const e=sessionStorage.getItem('gerr');sessionStorage.removeItem('gerr');
+    $('#app').innerHTML=`<div class="card"><b>Step 1: connect Google Drive</b><p class="note">This links your devices. Sign in with the same Google account on every device. Google may say the app is not verified: tap Advanced, then continue. Your data stays encrypted and unreadable to Google.</p><p class="note" id="m">${e?'Google sign-in did not complete ('+esc(e)+'). Try again.':''}</p><div class="row"><button id="gc">Connect Google Drive</button></div></div>`;
+    $('#gc').onclick=()=>Drive.token(true);return}
+  sessionStorage.removeItem('gjust');
   head('Welcome');
   $('#app').innerHTML=`<div class="card"><b>Set your passphrase</b><p class="note">Everything is encrypted on this device with this passphrase before it is saved or synced. Nobody can read your data without it, and it cannot be recovered if forgotten. Use the same passphrase on your other device.</p>
   <label>Passphrase</label><input id="p1" type="password" autocomplete="new-password"><label>Repeat passphrase</label><input id="p2" type="password" autocomplete="new-password">
@@ -182,9 +190,8 @@ function setup(){
     $('#m').textContent='Preparing…';
     let salt=null;
     if(Drive.ready()){
-      $('#m').textContent='Connecting to Google Drive… approve the Google window.';
-      try{await Drive.token(true);salt=await Drive.getSalt()}
-      catch(e){return $('#m').textContent='Could not connect to Google Drive ('+(e&&e.message||'cancelled')+'). Sign in with the same Google account on every device, then tap Continue again.'}
+      try{await Drive.token(false);salt=await Drive.getSalt()}
+      catch(e){return $('#m').textContent='Could not reach Google Drive ('+(e&&e.message||'error')+'). Reload the page and connect again.'}
     }  // existing account from other device
     const existing=!!salt;if(!salt){salt=crypto.getRandomValues(new Uint8Array(16))}
     KEY=await deriveKey(a,salt);
