@@ -5,13 +5,14 @@
 <link rel="manifest" href="manifest.json">
 <title>Clinic</title>
 <style>
-:root{--bg:#f6f5f2;--card:#fff;--ink:#1d2433;--mute:#7a8191;--acc:#1f4e5f;--acc2:#2b6679;--tint:#e6eef0;--line:#e6e3dc;--side:#fbfaf8;--serif:'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,'Noto Serif',serif;--sh:0 1px 2px rgba(29,36,51,.04),0 8px 24px -12px rgba(29,36,51,.12)}
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d2433;--mute:#7a8191;--acc:#1f4e5f;--acc2:#2b6679;--tint:#e6eef0;--line:#e6e3dc;--side:#fbfaf8;--serif:'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,'Noto Serif',serif;--sh:0 1px 2px rgba(29,36,51,.04),0 8px 24px -12px rgba(29,36,51,.12);--red:#b3261e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}body{margin:0;font:15px/1.5 -apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:.2px}
 button{font:inherit;border:0;border-radius:999px;padding:10px 20px;background:var(--acc);color:#fff;cursor:pointer;transition:background .15s,transform .05s}
 button:active{transform:scale(.98)}button:hover{background:var(--acc2)}
 button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}button.ghost:hover{background:var(--tint)}
+button.ghost.on{background:var(--tint);border-color:var(--acc)}
 button.danger{background:transparent;color:#a33;border:1px solid #e8cfcf}button.danger:hover{background:#fbf0f0}
 button.sm{padding:6px 14px;font-size:13px}
 button.link{background:none;color:var(--acc);padding:0;border-radius:0;text-decoration:underline;text-underline-offset:3px}
@@ -55,6 +56,9 @@ aside{background:var(--side);border-right:1px solid var(--line);display:flex;fle
 .pr.on .av{background:var(--acc);color:#fff}
 .pr b{font-family:var(--serif);font-weight:500;font-size:17px;display:block;line-height:1.2}
 .pr span{color:var(--mute);font-size:12.5px}
+.pr .star{color:var(--red);font-size:12px;margin-left:6px}
+.pr.pri b{color:var(--red)}
+.hero .star{color:var(--red);font-size:22px;margin-left:8px;font-family:-apple-system,'Segoe UI',Roboto,sans-serif}
 .sub{font-size:11px;text-transform:uppercase;letter-spacing:1.3px;color:var(--mute);font-weight:600;margin:16px 14px 4px}
 .afoot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 #pane{overflow:auto;min-width:0;padding:38px 48px 80px}
@@ -425,13 +429,15 @@ const lastVisit=id=>{const v=Object.values(mem.visits).filter(v=>v.pid==id).sort
 function renderSide(){
   const L=$('#plist');
   if(sect==='pts'){
-    const ps=Object.values(mem.patients).sort((a,b)=>a.name.localeCompare(b.name)).filter(p=>p.name.toLowerCase().includes(query.toLowerCase()));
-    L.innerHTML=ps.map(p=>`<div class="pr ${route.n==='patient'&&route.id==p.id?'on':''}" data-id="${p.id}"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(p.name)}</b><span>${[age(p),lastVisit(p.id)].filter(Boolean).join(' · ')}</span></div></div>`).join('')||'<div class="empty">No patients yet.<br><span style="font-size:14px;font-family:inherit">Tap + to add the first one.</span></div>';
+    const all=Object.values(mem.patients).filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
+    const pri=all.filter(p=>p.pri),rest=all.filter(p=>!p.pri);
+    const prow=p=>`<div class="pr ${p.pri?'pri':''} ${route.n==='patient'&&route.id==p.id?'on':''}" data-id="${p.id}"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(p.name)}${p.pri?'<span class="star">★</span>':''}</b><span>${[age(p),lastVisit(p.id)].filter(Boolean).join(' · ')}</span></div></div>`;
+    L.innerHTML=all.length?(pri.length?`<div class="sub">Top priority</div>${pri.map(prow).join('')}<div class="sub">All patients</div>${rest.map(prow).join('')||'<div class="mute" style="margin:6px 14px">No other patients.</div>'}`:rest.map(prow).join('')):'<div class="empty">No patients yet.<br><span style="font-size:14px;font-family:inherit">Tap + to add the first one.</span></div>';
     $$('#plist .pr').forEach(el=>el.onclick=()=>{stack=[{n:'home'}];route={n:'patient',id:el.dataset.id};history.pushState({},'');render()});
   }else{
     const now=Date.now(),all=Object.values(mem.appts),up=all.filter(a=>a.date>=now-432e5&&(a.status||'scheduled')==='scheduled').sort((a,b)=>a.date-b.date);
     const past=all.filter(a=>!up.includes(a)).sort((a,b)=>b.date-a.date).slice(0,30);
-    const row=a=>{const p=mem.patients[a.pid]||{};return `<div class="pr st-${esc(a.status||'scheduled')}" data-ap="${a.id}"><div class="av" style="font-size:13px;text-align:center;line-height:1.1">${new Date(a.date).toLocaleDateString([], {day:'numeric'})}<br><span style="font-size:9px;text-transform:uppercase;letter-spacing:.6px">${new Date(a.date).toLocaleDateString([], {month:'short'})}</span></div><div><b>${esc(p.name||'(deleted patient)')}</b><span>${new Date(a.date).toLocaleTimeString([], {timeStyle:'short'})}${a.reason?' · '+esc(a.reason):''}${a.status&&a.status!=='scheduled'?' · '+esc(a.status):''}</span></div></div>`};
+    const row=a=>{const p=mem.patients[a.pid]||{};return `<div class="pr st-${esc(a.status||'scheduled')}" data-ap="${a.id}"><div class="av" style="font-size:13px;text-align:center;line-height:1.1">${new Date(a.date).toLocaleDateString([], {day:'numeric'})}<br><span style="font-size:9px;text-transform:uppercase;letter-spacing:.6px">${new Date(a.date).toLocaleDateString([], {month:'short'})}</span></div><div><b>${esc(p.name||'(deleted patient)')}${p.pri?'<span class="star">★</span>':''}</b><span>${new Date(a.date).toLocaleTimeString([], {timeStyle:'short'})}${a.reason?' · '+esc(a.reason):''}${a.status&&a.status!=='scheduled'?' · '+esc(a.status):''}</span></div></div>`};
     L.innerHTML=`<div class="sub">Upcoming</div>${up.map(row).join('')||'<div class="mute" style="margin:6px 14px">Nothing scheduled.</div>'}${past.length?`<div class="sub">Past and closed</div>${past.map(row).join('')}`:''}`;
     $$('#plist [data-ap]').forEach(el=>el.onclick=()=>{stack=[{n:'home'}];route={n:'appt',a:{...mem.appts[el.dataset.ap]}};history.pushState({},'');render()});
   }
@@ -459,8 +465,8 @@ function patientPane(id){
   const rxs=Object.values(mem.rx).filter(r=>r.pid==id).sort((a,b)=>b.date-a.date);
   const aps=Object.values(mem.appts).filter(r=>r.pid==id).sort((a,b)=>b.date-a.date);
   const W=$('#wrap');
-  W.innerHTML=crumb('Patients')+`<div class="hero"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><h1>${esc(p.name)}</h1><div class="age">${age(p)}</div></div></div>
-  <div class="actions"><button id="nv">+ New visit</button><button class="ghost" id="ep">Edit details</button></div>
+  W.innerHTML=crumb('Patients')+`<div class="hero"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><h1>${esc(p.name)}${p.pri?'<span class="star">★</span>':''}</h1><div class="age">${age(p)}</div></div></div>
+  <div class="actions"><button id="nv">+ New visit</button><button class="ghost" id="ep">Edit details</button><button class="ghost${p.pri?' on':''}" id="tp">${p.pri?'★ Top priority':'☆ Mark as top priority'}</button></div>
   <div class="sec"><b>Visits</b></div><div class="tl">`+
   (vs.map(v=>{const mi=Object.values(mem.images).filter(i=>i.vid==v.id);return `<div class="card"><div class="vh"><h3>${fmt(v.date)}</h3><button class="ghost sm" data-e="${v.id}">Edit</button></div>
    ${v.complaint?`<div class="tag">Complaint</div><p class="txt">${esc(v.complaint)}</p>`:''}
@@ -474,6 +480,7 @@ function patientPane(id){
   wireBack();
   $('#nv').onclick=()=>go({n:'visit',v:{pid:id}});$('#ep').onclick=()=>go({n:'editPatient',p});
   $('#nrx').onclick=()=>go({n:'rx',r:{pid:id}});$('#nap').onclick=()=>go({n:'appt',a:{pid:id}});
+  $('#tp').onclick=async()=>{await save('patients',{...p,pri:!p.pri});render()};
   $$('[data-e]').forEach(b=>b.onclick=()=>go({n:'visit',v:vs.find(v=>v.id==b.dataset.e)}));
   $$('[data-rx]').forEach(b=>b.onclick=()=>go({n:'rx',r:mem.rx[b.dataset.rx]}));
   $$('[data-px]').forEach(b=>b.onclick=()=>printRx(mem.rx[b.dataset.px]));
@@ -521,17 +528,17 @@ async function shrink(file){
   throw new Error('Could not shrink that picture enough.');
 }
 function editRx(r){
-  const isNew=!r.id;r={date:Date.now(),items:[{}],...r};const id=r.id||uid();let items=r.items.map(m=>({...m}));
+  const isNew=!r.id;r={date:Date.now(),items:[{}],...r};const id=r.id||uid();
+  const old=(r.items||[]).filter(m=>(m.drug||'').trim());
+  const typed=old.map(m=>m.drug.trim()).join('\n');
+  const hasDetail=old.some(m=>m.dose||m.freq||m.dur);
   const W=$('#wrap');
-  W.innerHTML=crumb(esc((mem.patients[r.pid]||{}).name||'Patient'))+`<div class="ph">${isNew?'New prescription':'Edit prescription'}</div><div class="card"><label style="margin-top:0">Date</label><input id="dt" type="datetime-local" value="${dtl(r.date)}"><label>Medicines</label><div id="ml"></div>
-  <div class="row" style="margin-top:6px"><button class="ghost sm" id="am">+ Add medicine</button></div>
+  W.innerHTML=crumb(esc((mem.patients[r.pid]||{}).name||'Patient'))+`<div class="ph">${isNew?'New prescription':'Edit prescription'}</div><div class="card"><label style="margin-top:0">Date</label><input id="dt" type="datetime-local" value="${dtl(r.date)}"><label>Medicines</label><textarea id="md" style="min-height:150px" placeholder="Medicine names, one per line">${esc(typed)}</textarea>${hasDetail?'<p class="note" style="margin-top:8px">Doses and timings typed on earlier prescriptions stay saved with them.</p>':''}
   <label>Notes and advice</label><textarea id="nt">${esc(r.notes)}</textarea>
   <div class="row" style="margin-top:22px"><button id="s">Save</button><button class="ghost" id="pp">Save and print</button>${isNew?'':'<button class="danger" id="d">Delete</button>'}</div></div>`;wireBack();
-  const draw=()=>{$('#ml').innerHTML=items.map((m,k)=>`<div class="med"><input data-k="${k}" data-f="drug" placeholder="Medicine" value="${esc(m.drug)}"><input data-k="${k}" data-f="dose" placeholder="Dose" value="${esc(m.dose)}"><input data-k="${k}" data-f="freq" placeholder="How often" value="${esc(m.freq)}"><input data-k="${k}" data-f="dur" placeholder="For how long" value="${esc(m.dur)}"><button class="ghost sm" data-x="${k}">Remove</button></div>`).join('');
-    $$('#ml input').forEach(i=>i.oninput=()=>{items[+i.dataset.k][i.dataset.f]=i.value});
-    $$('[data-x]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.x,1);draw()})};draw();
-  $('#am').onclick=()=>{items.push({});draw()};
-  const done=async print=>{const o={id,pid:r.pid,date:new Date($('#dt').value).getTime()||Date.now(),items:items.filter(m=>(m.drug||'').trim()),notes:$('#nt').value};
+  const itemsNow=()=>{const out=[];for(const raw of $('#md').value.split(/[\n,]+/)){const name=raw.replace(/^\s*(?:[-–—*•]|\d+[.)])\s*/,'').trim();if(!name)continue;
+    const prev=old.find(m=>m.drug.trim().toLowerCase()===name.toLowerCase());out.push(prev?{...prev,drug:name}:{drug:name})}return out};
+  const done=async print=>{const o={id,pid:r.pid,date:new Date($('#dt').value).getTime()||Date.now(),items:itemsNow(),notes:$('#nt').value};
     await save('rx',o);back();if(print)setTimeout(()=>printRx(mem.rx[id]),50)};
   $('#s').onclick=()=>done(false);$('#pp').onclick=()=>done(true);
   if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this prescription?'))return;await remove('rx',id);back()};
@@ -596,4 +603,5 @@ function secureForm(kind){
 }
 boot();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
 </script></body></html>
