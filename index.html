@@ -397,11 +397,11 @@ function restoreBackup(){
 }
 // ---------- app shell and screens ----------
 let route={n:'home'},sect='pts',query='',stack=[];
-let LASTBKP=0,BSNOOZE=0;
+let LASTBKP=0,BSNOOZE=0,BKPEND=null,BKAUTO=false;
 const mobile=()=>matchMedia('(max-width:859px)').matches;
 function enter(){
   $('#gate').style.display='none';$('#gbox').innerHTML='';$('#shell').style.display='grid';
-  loadAll().then(async()=>{LASTBKP=(await getMeta('lastBackup'))||0;BSNOOZE=(await getMeta('backupSnooze'))||0;route={n:'home'};stack=[];history.replaceState({},'');render();sync.start()});
+  loadAll().then(async()=>{LASTBKP=(await getMeta('lastBackup'))||0;BSNOOZE=(await getMeta('backupSnooze'))||0;BKPEND=(await getMeta('bkpPending'))||null;route={n:'home'};stack=[];history.replaceState({},'');render();sync.start();autoBackup()});
 }
 async function lock(){sync.stop();KEY=null;KRAW=null;VID=null;emptyMem();$('#shell').style.display='none';$('#fab').style.display='none';document.body.classList.remove('m-detail');unlock()}
 let hiddenAt=0;
@@ -434,12 +434,24 @@ function renderSide(){
   const L=$('#plist');
   if(sect==='pts'){
     const all=Object.values(mem.patients).filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
-    const due=(Date.now()-LASTBKP>2592e6)&&Date.now()>BSNOOZE;
-    const bkb=due?`<div class="card bkdue"><b>Monthly backup</b><p class="note">${LASTBKP?'Last backup: '+fmtD(LASTBKP)+'.':'You have not made a backup yet.'} One encrypted file with every record, kept on the phone or a drive.</p><div class="row"><button class="sm" id="bkn">Make backup</button><button class="ghost sm" id="bkl">Later</button></div></div>`:'';
+    const due=mKey(LASTBKP)!==mKey(Date.now())&&Date.now()>BSNOOZE;
+    const pend=BKPEND&&!BKPEND.acked?BKPEND:null;
+    let bkb='';
+    if(pend){
+      const why=pend.gesture
+        ?'It should be in Downloads. If it is not there, tap Save it again.'
+        :'Chrome would not let it save by itself, so it needs one tap from you.';
+      bkb=`<div class="card bkdue"><b>Monthly backup for ${esc(pend.month)}</b><p class="note">${esc(pend.name)} · ${pend.n} records · ${Math.max(1,Math.round(pend.size/1024))} KB</p><p class="note">${why}</p><div class="row"><button class="sm" id="bkn">Save it again</button><button class="ghost sm" id="bkl">I can see it</button></div></div>`;
+    }else if(due){
+      bkb=`<div class="card bkdue"><b>Monthly backup</b><p class="note">${LASTBKP?'Last backup: '+fmtD(LASTBKP)+'.':'You have not made a backup yet.'} One encrypted file with every record, kept on the phone or a drive.</p><div class="row"><button class="sm" id="bkn">Make backup</button><button class="ghost sm" id="bkl">Later</button></div></div>`;
+    }
     L.innerHTML=bkb+(all.map(p=>`<div class="pr ${p.pri?'pri':''} ${route.n==='patient'&&route.id==p.id?'on':''}" data-id="${p.id}"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(p.name)}</b><span>${[age(p),lastVisit(p.id)].filter(Boolean).join(' · ')}</span></div></div>`).join('')||'<div class="empty">No patients yet.<br><span style="font-size:14px;font-family:inherit">Tap + to add the first one.</span></div>');
     $$('#plist .pr').forEach(el=>el.onclick=()=>{stack=[{n:'home'}];route={n:'patient',id:el.dataset.id};history.pushState({},'');render()});
-    if($('#bkn')){$('#bkn').onclick=async()=>{const r=await makeBackup();if(!r.ok){if(r.msg)alert(r.msg);return}alert(r.msg);renderSide()};
-      $('#bkl').onclick=async()=>{BSNOOZE=Date.now()+7*864e5;await setMeta('backupSnooze',BSNOOZE);renderSide()}}
+    if($('#bkn')){$('#bkn').onclick=async()=>{const r=await makeBackup();if(!r.ok){if(r.msg)alert(r.msg);return}renderSide()};
+      $('#bkl').onclick=async()=>{
+        if(pend){BKPEND={...pend,acked:true};await setMeta('bkpPending',BKPEND)}
+        else{BSNOOZE=Date.now()+7*864e5;await setMeta('backupSnooze',BSNOOZE)}
+        renderSide()}}
   }else{
     const now=Date.now(),all=Object.values(mem.appts),up=all.filter(a=>a.date>=now-432e5&&(a.status||'scheduled')==='scheduled').sort((a,b)=>a.date-b.date);
     const past=all.filter(a=>!up.includes(a)).sort((a,b)=>b.date-a.date).slice(0,30);
@@ -656,19 +668,39 @@ async function readBackupFile(file){
   if(!f||f.app!=='clinic-backup'||!Array.isArray(f.recs))throw new Error('That is not a Clinic backup file.');
   return f;
 }
-async function makeBackup(){
+const mKey=t=>{const d=new Date(t||0);return d.getFullYear()*12+d.getMonth()};
+const mName=t=>new Date(t).toLocaleDateString([], {month:'long',year:'numeric'});
+async function buildBackup(){
   const vault=await getMeta('vault');
-  const a=prompt('Type your passphrase to create the backup:');if(!a)return {ok:false,msg:''};
+  if(!vault||!vault.w)throw new Error('This device has no vault key yet.');
+  const recs=(await allRec()).map(r=>({id:r.id,type:r.type,u:r.u,d:b64e(r.data)}));
+  const f={app:'clinic-backup',v:1,made:new Date().toISOString(),n:recs.length,bw:vault.w,recs};
+  const bytes=await gzBytes(new TextEncoder().encode(JSON.stringify(f)));
+  return {bytes,name:'clinic-backup-'+f.made.slice(0,10)+'.clinicbackup',n:recs.length};
+}
+function saveFile(bytes,name){
+  const url=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
+  const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
+}
+async function makeBackup(){
   try{
-    const p=await dPass(a);if(p.id!==vault.pid)return {ok:false,msg:'That passphrase is not right.'};
-    const recs=(await allRec()).map(r=>({id:r.id,type:r.type,u:r.u,d:b64e(r.data)}));
-    const f={app:'clinic-backup',v:1,made:new Date().toISOString(),n:recs.length,bw:await wrapPtr(p.key,{k:b64e(KRAW)}),recs};
-    const bytes=await gzBytes(new TextEncoder().encode(JSON.stringify(f)));
-    const name='clinic-backup-'+f.made.slice(0,10)+'.clinicbackup';
-    const a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a2.download=name;document.body.append(a2);a2.click();a2.remove();
+    const b=await buildBackup();
+    const gesture=!!(navigator.userActivation&&navigator.userActivation.isActive);
+    saveFile(b.bytes,b.name);
     LASTBKP=Date.now();await setMeta('lastBackup',LASTBKP);BSNOOZE=0;await delMeta('backupSnooze');
-    return {ok:true,msg:'Backup saved: '+recs.length+' records, '+Math.max(1,Math.round(bytes.length/1024))+' KB. Keep the file somewhere safe.'};
+    BKPEND={name:b.name,n:b.n,size:b.bytes.length,at:LASTBKP,month:mName(LASTBKP),gesture,acked:false};
+    await setMeta('bkpPending',BKPEND);
+    return {ok:true,msg:'Backup saved: '+b.n+' records, '+Math.max(1,Math.round(b.bytes.length/1024))+' KB. Keep the file somewhere safe.'};
   }catch(x){return {ok:false,msg:'Could not create backup: '+((x&&x.message)||'error')}}
+}
+async function autoBackup(){
+  if(BKAUTO)return;BKAUTO=true;
+  const n=Object.keys(mem.patients).length+Object.keys(mem.visits).length+Object.keys(mem.rx).length+Object.keys(mem.appts).length;
+  if(!n)return;
+  if(mKey(LASTBKP)===mKey(Date.now()))return;
+  const r=await makeBackup();
+  if(r.ok&&route.n!=='settings')renderSide();
 }
 async function restoreMerge(file,pass){
   const f=await readBackupFile(file);
@@ -693,7 +725,7 @@ async function settings(){
   <div class="card"><b>Prescription header</b><p class="note">Printed at the top of each prescription (doctor name, clinic, phone).</p><textarea id="cn" style="min-height:70px">${esc(cn)}</textarea></div>
   <div class="card"><b>Security</b><p class="note">Your passphrase and recovery code work on every device.</p>
   <div class="row">${bioOK()?`<button class="ghost sm" id="bio">${bio?'Turn off fingerprint unlock':'Turn on fingerprint unlock (this device)'}</button>`:''}<button class="ghost sm" id="cpw">Change passphrase</button><button class="ghost sm" id="nrc">New recovery code</button></div></div>
-  <div class="card"><b>Backup</b><p class="note">One encrypted file with every record in it, kept on the phone or a drive. It opens only with your passphrase. Make one every month.</p><p class="note" id="bl">${LASTBKP?'Last backup: '+fmtD(LASTBKP):'No backup made yet.'}</p><div class="row"><button class="sm" id="bkp">Download backup</button><button class="ghost sm" id="brs">Restore from a file</button></div><p class="err" id="bm"></p><input id="brf" type="file" style="display:none"></div>
+  <div class="card"><b>Backup</b><p class="note">One encrypted file with every record in it, kept on the phone or a drive. It opens only with your passphrase. The app makes one by itself the first time you open it in a new month; if the browser blocks the download, a card on the patient list asks for one tap.</p><p class="note" id="bl">${LASTBKP?'Last backup: '+fmtD(LASTBKP):'No backup made yet.'}</p><div class="row"><button class="sm" id="bkp">Download backup</button><button class="ghost sm" id="brs">Restore from a file</button></div><p class="err" id="bm"></p><input id="brf" type="file" style="display:none"></div>
   <div class="row"><button class="ghost" id="lk">Lock now</button></div>`;wireBack();
   $('#bkp').onclick=async()=>{const r=await makeBackup();$('#bm').style.color=r.ok?'var(--acc)':'';$('#bm').textContent=r.msg||'';if(r.ok)$('#bl').textContent='Last backup: '+fmtD(LASTBKP)};
   $('#brs').onclick=()=>$('#brf').click();
