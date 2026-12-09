@@ -12,7 +12,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:.2px}
 button{font:inherit;border:0;border-radius:999px;padding:10px 20px;background:var(--acc);color:#fff;cursor:pointer;transition:background .15s,transform .05s}
 button:active{transform:scale(.98)}button:hover{background:var(--acc2)}
 button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}button.ghost:hover{background:var(--tint)}
-button.ghost.on{background:var(--tint);border-color:var(--acc)}
+button.ghost.on{background:#fbf0f0;border-color:#e3c9c6;color:var(--red)}
 button.danger{background:transparent;color:#a33;border:1px solid #e8cfcf}button.danger:hover{background:#fbf0f0}
 button.sm{padding:6px 14px;font-size:13px}
 button.link{background:none;color:var(--acc);padding:0;border-radius:0;text-decoration:underline;text-underline-offset:3px}
@@ -56,9 +56,7 @@ aside{background:var(--side);border-right:1px solid var(--line);display:flex;fle
 .pr.on .av{background:var(--acc);color:#fff}
 .pr b{font-family:var(--serif);font-weight:500;font-size:17px;display:block;line-height:1.2}
 .pr span{color:var(--mute);font-size:12.5px}
-.pr .star{color:var(--red);font-size:12px;margin-left:6px}
 .pr.pri b{color:var(--red)}
-.hero .star{color:var(--red);font-size:22px;margin-left:8px;font-family:-apple-system,'Segoe UI',Roboto,sans-serif}
 .sub{font-size:11px;text-transform:uppercase;letter-spacing:1.3px;color:var(--mute);font-weight:600;margin:16px 14px 4px}
 .afoot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 #pane{overflow:auto;min-width:0;padding:38px 48px 80px}
@@ -82,6 +80,9 @@ aside{background:var(--side);border-right:1px solid var(--line);display:flex;fle
 .empty{text-align:center;color:var(--mute);padding:34px 10px;font-family:var(--serif);font-size:17px}
 .mini{margin:3px 0}.mute{color:var(--mute);font-size:13px}
 .st-done{opacity:.6}.st-cancelled{opacity:.5;text-decoration:line-through}
+.sug{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sug button{background:var(--tint);color:var(--acc);border:1px solid var(--line);font-size:13px;padding:6px 12px;border-radius:999px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sug button:hover{background:#dbe7ea;color:var(--acc)}
 .med{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0;background:#fcfbf9}
 .med input:first-child{grid-column:1/3}.med button{grid-column:1/3}
 .list-card{cursor:pointer;padding:16px 20px}.list-card:hover{border-color:#cfd9dc}
@@ -430,14 +431,12 @@ function renderSide(){
   const L=$('#plist');
   if(sect==='pts'){
     const all=Object.values(mem.patients).filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
-    const pri=all.filter(p=>p.pri),rest=all.filter(p=>!p.pri);
-    const prow=p=>`<div class="pr ${p.pri?'pri':''} ${route.n==='patient'&&route.id==p.id?'on':''}" data-id="${p.id}"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(p.name)}${p.pri?'<span class="star">★</span>':''}</b><span>${[age(p),lastVisit(p.id)].filter(Boolean).join(' · ')}</span></div></div>`;
-    L.innerHTML=all.length?(pri.length?`<div class="sub">Top priority</div>${pri.map(prow).join('')}<div class="sub">All patients</div>${rest.map(prow).join('')||'<div class="mute" style="margin:6px 14px">No other patients.</div>'}`:rest.map(prow).join('')):'<div class="empty">No patients yet.<br><span style="font-size:14px;font-family:inherit">Tap + to add the first one.</span></div>';
+    L.innerHTML=all.map(p=>`<div class="pr ${p.pri?'pri':''} ${route.n==='patient'&&route.id==p.id?'on':''}" data-id="${p.id}"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(p.name)}</b><span>${[age(p),lastVisit(p.id)].filter(Boolean).join(' · ')}</span></div></div>`).join('')||'<div class="empty">No patients yet.<br><span style="font-size:14px;font-family:inherit">Tap + to add the first one.</span></div>';
     $$('#plist .pr').forEach(el=>el.onclick=()=>{stack=[{n:'home'}];route={n:'patient',id:el.dataset.id};history.pushState({},'');render()});
   }else{
     const now=Date.now(),all=Object.values(mem.appts),up=all.filter(a=>a.date>=now-432e5&&(a.status||'scheduled')==='scheduled').sort((a,b)=>a.date-b.date);
     const past=all.filter(a=>!up.includes(a)).sort((a,b)=>b.date-a.date).slice(0,30);
-    const row=a=>{const p=mem.patients[a.pid]||{};return `<div class="pr st-${esc(a.status||'scheduled')}" data-ap="${a.id}"><div class="av" style="font-size:13px;text-align:center;line-height:1.1">${new Date(a.date).toLocaleDateString([], {day:'numeric'})}<br><span style="font-size:9px;text-transform:uppercase;letter-spacing:.6px">${new Date(a.date).toLocaleDateString([], {month:'short'})}</span></div><div><b>${esc(p.name||'(deleted patient)')}${p.pri?'<span class="star">★</span>':''}</b><span>${new Date(a.date).toLocaleTimeString([], {timeStyle:'short'})}${a.reason?' · '+esc(a.reason):''}${a.status&&a.status!=='scheduled'?' · '+esc(a.status):''}</span></div></div>`};
+    const row=a=>{const p=mem.patients[a.pid]||{};return `<div class="pr st-${esc(a.status||'scheduled')}" data-ap="${a.id}"><div class="av" style="font-size:13px;text-align:center;line-height:1.1">${new Date(a.date).toLocaleDateString([], {day:'numeric'})}<br><span style="font-size:9px;text-transform:uppercase;letter-spacing:.6px">${new Date(a.date).toLocaleDateString([], {month:'short'})}</span></div><div><b>${esc(p.name||'(deleted patient)')}</b><span>${new Date(a.date).toLocaleTimeString([], {timeStyle:'short'})}${a.reason?' · '+esc(a.reason):''}${a.status&&a.status!=='scheduled'?' · '+esc(a.status):''}</span></div></div>`};
     L.innerHTML=`<div class="sub">Upcoming</div>${up.map(row).join('')||'<div class="mute" style="margin:6px 14px">Nothing scheduled.</div>'}${past.length?`<div class="sub">Past and closed</div>${past.map(row).join('')}`:''}`;
     $$('#plist [data-ap]').forEach(el=>el.onclick=()=>{stack=[{n:'home'}];route={n:'appt',a:{...mem.appts[el.dataset.ap]}};history.pushState({},'');render()});
   }
@@ -465,8 +464,8 @@ function patientPane(id){
   const rxs=Object.values(mem.rx).filter(r=>r.pid==id).sort((a,b)=>b.date-a.date);
   const aps=Object.values(mem.appts).filter(r=>r.pid==id).sort((a,b)=>b.date-a.date);
   const W=$('#wrap');
-  W.innerHTML=crumb('Patients')+`<div class="hero"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><h1>${esc(p.name)}${p.pri?'<span class="star">★</span>':''}</h1><div class="age">${age(p)}</div></div></div>
-  <div class="actions"><button id="nv">+ New visit</button><button class="ghost" id="ep">Edit details</button><button class="ghost${p.pri?' on':''}" id="tp">${p.pri?'★ Top priority':'☆ Mark as top priority'}</button></div>
+  W.innerHTML=crumb('Patients')+`<div class="hero"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><h1>${esc(p.name)}</h1><div class="age">${age(p)}</div></div></div>
+  <div class="actions"><button id="nv">+ New visit</button><button class="ghost" id="ep">Edit details</button><button class="ghost${p.pri?' on':''}" id="tp">${p.pri?'Top priority':'Mark as top priority'}</button></div>
   <div class="sec"><b>Visits</b></div><div class="tl">`+
   (vs.map(v=>{const mi=Object.values(mem.images).filter(i=>i.vid==v.id);return `<div class="card"><div class="vh"><h3>${fmt(v.date)}</h3><button class="ghost sm" data-e="${v.id}">Edit</button></div>
    ${v.complaint?`<div class="tag">Complaint</div><p class="txt">${esc(v.complaint)}</p>`:''}
@@ -486,6 +485,70 @@ function patientPane(id){
   $$('[data-px]').forEach(b=>b.onclick=()=>printRx(mem.rx[b.dataset.px]));
   $$('[data-ap]').forEach(b=>b.onclick=()=>go({n:'appt',a:{...mem.appts[b.dataset.ap]}}));
   $$('img[data-v]').forEach(i=>i.onclick=()=>{const w=document.createElement('div');w.className='viewer';w.innerHTML=`<img src="${i.src}"><a href="${i.src}" download="radiology.jpg">Save image</a>`;w.onclick=e=>{if(e.target.tagName!=='A')w.remove()};document.body.append(w)});
+}
+// ---------- suggestions from this clinic's own past text (device only, never leaves it) ----------
+const SUGF={
+  drug:()=>Object.values(mem.rx).flatMap(r=>(r.items||[]).map(m=>m.drug)),
+  complaint:()=>Object.values(mem.visits).map(v=>v.complaint),
+  exam:()=>Object.values(mem.visits).map(v=>v.exam),
+  radio:()=>Object.values(mem.visits).map(v=>v.radio),
+  reason:()=>Object.values(mem.appts).map(a=>a.reason),
+  rxnotes:()=>Object.values(mem.rx).map(r=>r.notes),
+  apnotes:()=>Object.values(mem.appts).map(a=>a.notes)
+};
+const normT=s=>String(s||'').normalize('NFC').toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/\s+/g,' ').trim();
+function suPool(key){
+  const map=new Map();
+  for(const s of (SUGF[key]||(()=>[]))()){
+    const t=String(s||'').trim();if(!t)continue;
+    const n=normT(t);
+    if(n.length>=2){const e=map.get(n);if(e)e.c++;else map.set(n,{text:t,n,c:1})}
+    if(key!=='drug'&&t.split(/\s+/).length>2){
+      for(const w of t.split(/[^\p{L}\p{N}\-'’]+/u)){
+        if(w.length<3)continue;const k='w:'+normT(w);const e=map.get(k);if(e)e.c++;else map.set(k,{text:w,n:normT(w),c:1,word:1});
+      }
+    }
+  }
+  return [...map.values()];
+}
+function suFind(pool,prefix,limit){
+  const p=normT(prefix);if(p.length<2)return [];
+  const out=[];
+  for(const c of pool){
+    if(!c.n||c.n===p)continue;
+    if(c.n.startsWith(p))out.push({...c,rank:c.word?1:0});
+    else if(c.n.includes(' '+p))out.push({...c,rank:2});
+  }
+  out.sort((a,b)=>a.rank-b.rank||b.c-a.c||b.n.length-a.n.length||a.text.localeCompare(b.text));
+  const seen=new Set(),res=[];
+  for(const c of out){const k=c.n;if(seen.has(k))continue;seen.add(k);res.push(c);if(res.length>=limit)break}
+  return res;
+}
+function wireSuggest(input,key){
+  if(!input)return;const pool=suPool(key);if(!pool.length)return;
+  const box=document.createElement('div');box.className='sug';box.style.display='none';
+  input.insertAdjacentElement('afterend',box);
+  const upd=()=>{
+    const v=input.value,pos=input.selectionStart==null?v.length:input.selectionStart;
+    const m=v.slice(0,pos).match(/[\p{L}\p{N}][\p{L}\p{N}\-'’]*$/u);
+    const tok=m?m[0]:'';
+    const m2=v.slice(pos).match(/^[\p{L}\p{N}\-'’]*/u);
+    const end=pos+(m2?m2[0].length:0);
+    const list=tok.length>=2?suFind(pool,tok,6):[];
+    box.innerHTML='';
+    if(!list.length){box.style.display='none';return}
+    box.style.display='flex';
+    for(const c of list){
+      const b=document.createElement('button');b.type='button';b.textContent=c.text;
+      b.onmousedown=e=>e.preventDefault();
+      b.onclick=()=>{const s=pos-tok.length;input.value=v.slice(0,s)+c.text+v.slice(end);const np=s+c.text.length;
+        input.focus();try{input.setSelectionRange(np,np)}catch(e){}
+        input.dispatchEvent(new Event('input',{bubbles:true}))};
+      box.append(b);
+    }
+  };
+  ['input','click','keyup','focus','select'].forEach(ev=>input.addEventListener(ev,upd));
+  upd();
 }
 function editPatient(p){
   const W=$('#wrap');
@@ -508,6 +571,7 @@ function editVisit(v){
   <label>Radiology images</label><div class="row"><button class="ghost sm" id="addph">+ Add pictures</button><span class="note" id="cnt"></span></div><input id="f" type="file" accept="image/*" multiple style="display:none">
   <div class="imgs" id="g"></div><p class="err" id="m"></p>
   <div class="row" style="margin-top:22px"><button id="s">Save</button>${isNew?'':'<button class="danger" id="d">Delete visit</button>'}</div></div>`;wireBack();
+  wireSuggest($('#c'),'complaint');wireSuggest($('#e'),'exam');wireSuggest($('#r'),'radio');
   const draw=()=>{$('#g').innerHTML=imgs.map((i,k)=>`<div><img src="${URL.createObjectURL(i.blob)}"><button data-k="${k}">✕</button></div>`).join('');
     $$('#g button').forEach(b=>b.onclick=()=>{const [i]=imgs.splice(+b.dataset.k,1);if(!i.fresh)removed.push(i.id);draw()})};draw();
   $('#addph').onclick=()=>$('#f').click();
@@ -536,6 +600,7 @@ function editRx(r){
   W.innerHTML=crumb(esc((mem.patients[r.pid]||{}).name||'Patient'))+`<div class="ph">${isNew?'New prescription':'Edit prescription'}</div><div class="card"><label style="margin-top:0">Date</label><input id="dt" type="datetime-local" value="${dtl(r.date)}"><label>Medicines</label><textarea id="md" style="min-height:150px" placeholder="Medicine names, one per line">${esc(typed)}</textarea>${hasDetail?'<p class="note" style="margin-top:8px">Doses and timings typed on earlier prescriptions stay saved with them.</p>':''}
   <label>Notes and advice</label><textarea id="nt">${esc(r.notes)}</textarea>
   <div class="row" style="margin-top:22px"><button id="s">Save</button><button class="ghost" id="pp">Save and print</button>${isNew?'':'<button class="danger" id="d">Delete</button>'}</div></div>`;wireBack();
+  wireSuggest($('#md'),'drug');wireSuggest($('#nt'),'rxnotes');
   const itemsNow=()=>{const out=[];for(const raw of $('#md').value.split(/[\n,]+/)){const name=raw.replace(/^\s*(?:[-–—*•]|\d+[.)])\s*/,'').trim();if(!name)continue;
     const prev=old.find(m=>m.drug.trim().toLowerCase()===name.toLowerCase());out.push(prev?{...prev,drug:name}:{drug:name})}return out};
   const done=async print=>{const o={id,pid:r.pid,date:new Date($('#dt').value).getTime()||Date.now(),items:itemsNow(),notes:$('#nt').value};
@@ -563,6 +628,7 @@ function editAppt(a){
   <label>Status</label><select id="sx">${['scheduled','done','cancelled'].map(x=>`<option ${x==a.status?'selected':''}>${x}</option>`).join('')}</select>
   <label>Notes</label><textarea id="nt">${esc(a.notes)}</textarea><p class="err" id="m"></p>
   <div class="row" style="margin-top:12px"><button id="s">Save</button>${isNew?'':'<button class="danger" id="d">Delete</button>'}</div></div>`;wireBack();
+  wireSuggest($('#rs'),'reason');wireSuggest($('#nt'),'apnotes');
   $('#s').onclick=async()=>{if(!$('#pt').value)return $('#m').textContent='Choose a patient.';
     await save('appts',{id,pid:$('#pt').value,date:new Date($('#dt').value).getTime()||Date.now(),reason:$('#rs').value,status:$('#sx').value,notes:$('#nt').value});back()};
   if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this appointment?'))return;await remove('appts',id);back()};
