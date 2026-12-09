@@ -24,6 +24,7 @@ label.chk{display:flex;gap:8px;align-items:center;text-transform:none;font-size:
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1}
 .note{color:var(--mute);font-size:13px;line-height:1.55}
 .err{color:#a33;font-size:14px;margin:10px 0 0;min-height:1em}
+.bkdue{padding:14px 16px;margin:8px 6px 12px;border-color:var(--acc)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:12px 0;box-shadow:var(--sh)}
 /* lock / setup screens */
 #gate{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(1200px 500px at 50% -10%,#e9f0f2,transparent),var(--bg)}
@@ -185,9 +186,10 @@ const setKey=async k=>{KRAW=k;KEY=await crypto.subtle.importKey('raw',k,'AES-GCM
 const seal=b=>aesEnc(KEY,b),open=b=>aesDec(KEY,b);
 async function packRec(obj,blob){const h=enc.encode(JSON.stringify(obj));const bb=blob?new Uint8Array(await blob.arrayBuffer()):new Uint8Array(0);
   const out=new Uint8Array(4+h.length+bb.length);new DataView(out.buffer).setUint32(0,h.length);out.set(h,4);out.set(bb,4+h.length);return seal(out)}
-async function unpackRec(bytes){const p=await open(bytes);const n=new DataView(p.buffer,p.byteOffset).getUint32(0);
+async function unpackWith(bytes,key){const p=await aesDec(key,bytes);const n=new DataView(p.buffer,p.byteOffset).getUint32(0);
   const obj=JSON.parse(dec.decode(p.slice(4,4+n)));const rest=p.slice(4+n);
   if(obj.type==='images'&&!obj.del)obj.blob=new Blob([rest],{type:obj.mime||'image/jpeg'});return obj}
+async function unpackRec(bytes){return unpackWith(bytes,KEY)}
 let HLC=0;const tick=()=>{HLC=Math.max(Date.now(),HLC+1);return HLC};
 async function save(type,obj){obj.u=tick();obj.type=type;mem[type][obj.id]=obj;
   const {blob,...meta}=obj;await putRec({id:obj.id,type,u:obj.u,data:await packRec(meta,blob),dirty:1});sync.soon()}
@@ -382,7 +384,7 @@ function restoreBackup(){
   $('#go').onclick=async()=>{const fail=m=>{$('#go').disabled=false;$('#go').textContent='Restore';$('#m').textContent=m};
     const file=$('#bf').files[0],a=$('#p').value;if(!file||!a)return $('#m').textContent='Choose the backup file and type the passphrase.';
     $('#go').disabled=true;$('#go').textContent='Restoring…';$('#m').textContent='';
-    let f,K;try{f=JSON.parse(await file.text());if(f.app!=='clinic-backup'||!Array.isArray(f.recs))throw 0}catch(e){return fail('That is not a Clinic backup file.')}
+    let f,K;try{f=await readBackupFile(file)}catch(e){return fail(e.message||'That is not a Clinic backup file.')}
     const p=await dPass(a);try{K=b64d((await unwrapPtr(p.key,f.bw)).k)}catch(e){return fail('That passphrase does not open this backup.')}
     try{
       await setKey(K);const V=hex(crypto.getRandomValues(new Uint8Array(16))),code=newCode();const c=await dCode(code);
@@ -395,10 +397,11 @@ function restoreBackup(){
 }
 // ---------- app shell and screens ----------
 let route={n:'home'},sect='pts',query='',stack=[];
+let LASTBKP=0,BSNOOZE=0;
 const mobile=()=>matchMedia('(max-width:859px)').matches;
 function enter(){
   $('#gate').style.display='none';$('#gbox').innerHTML='';$('#shell').style.display='grid';
-  loadAll().then(()=>{route={n:'home'};stack=[];history.replaceState({},'');render();sync.start()});
+  loadAll().then(async()=>{LASTBKP=(await getMeta('lastBackup'))||0;BSNOOZE=(await getMeta('backupSnooze'))||0;route={n:'home'};stack=[];history.replaceState({},'');render();sync.start()});
 }
 async function lock(){sync.stop();KEY=null;KRAW=null;VID=null;emptyMem();$('#shell').style.display='none';$('#fab').style.display='none';document.body.classList.remove('m-detail');unlock()}
 let hiddenAt=0;
@@ -431,8 +434,12 @@ function renderSide(){
   const L=$('#plist');
   if(sect==='pts'){
     const all=Object.values(mem.patients).filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
-    L.innerHTML=all.map(p=>`<div class="pr ${p.pri?'pri':''} ${route.n==='patient'&&route.id==p.id?'on':''}" data-id="${p.id}"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(p.name)}</b><span>${[age(p),lastVisit(p.id)].filter(Boolean).join(' · ')}</span></div></div>`).join('')||'<div class="empty">No patients yet.<br><span style="font-size:14px;font-family:inherit">Tap + to add the first one.</span></div>';
+    const due=(Date.now()-LASTBKP>2592e6)&&Date.now()>BSNOOZE;
+    const bkb=due?`<div class="card bkdue"><b>Monthly backup</b><p class="note">${LASTBKP?'Last backup: '+fmtD(LASTBKP)+'.':'You have not made a backup yet.'} One encrypted file with every record, kept on the phone or a drive.</p><div class="row"><button class="sm" id="bkn">Make backup</button><button class="ghost sm" id="bkl">Later</button></div></div>`:'';
+    L.innerHTML=bkb+(all.map(p=>`<div class="pr ${p.pri?'pri':''} ${route.n==='patient'&&route.id==p.id?'on':''}" data-id="${p.id}"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(p.name)}</b><span>${[age(p),lastVisit(p.id)].filter(Boolean).join(' · ')}</span></div></div>`).join('')||'<div class="empty">No patients yet.<br><span style="font-size:14px;font-family:inherit">Tap + to add the first one.</span></div>');
     $$('#plist .pr').forEach(el=>el.onclick=()=>{stack=[{n:'home'}];route={n:'patient',id:el.dataset.id};history.pushState({},'');render()});
+    if($('#bkn')){$('#bkn').onclick=async()=>{const r=await makeBackup();if(!r.ok){if(r.msg)alert(r.msg);return}alert(r.msg);renderSide()};
+      $('#bkl').onclick=async()=>{BSNOOZE=Date.now()+7*864e5;await setMeta('backupSnooze',BSNOOZE);renderSide()}}
   }else{
     const now=Date.now(),all=Object.values(mem.appts),up=all.filter(a=>a.date>=now-432e5&&(a.status||'scheduled')==='scheduled').sort((a,b)=>a.date-b.date);
     const past=all.filter(a=>!up.includes(a)).sort((a,b)=>b.date-a.date).slice(0,30);
@@ -633,6 +640,52 @@ function editAppt(a){
     await save('appts',{id,pid:$('#pt').value,date:new Date($('#dt').value).getTime()||Date.now(),reason:$('#rs').value,status:$('#sx').value,notes:$('#nt').value});back()};
   if(!isNew)$('#d').onclick=async()=>{if(!confirm('Delete this appointment?'))return;await remove('appts',id);back()};
 }
+// ---------- backup and restore ----------
+async function gzBytes(bytes){
+  if(!window.CompressionStream)return bytes;
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+}
+async function readBackupFile(file){
+  const buf=new Uint8Array(await file.arrayBuffer());
+  let text;
+  if(buf[0]===0x1f&&buf[1]===0x8b){
+    if(!window.DecompressionStream)throw new Error('This browser cannot open the compressed backup. Use Chrome, or restore on a device with a newer browser.');
+    text=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }else text=new TextDecoder().decode(buf);
+  let f;try{f=JSON.parse(text)}catch(e){throw new Error('That is not a Clinic backup file.')}
+  if(!f||f.app!=='clinic-backup'||!Array.isArray(f.recs))throw new Error('That is not a Clinic backup file.');
+  return f;
+}
+async function makeBackup(){
+  const vault=await getMeta('vault');
+  const a=prompt('Type your passphrase to create the backup:');if(!a)return {ok:false,msg:''};
+  try{
+    const p=await dPass(a);if(p.id!==vault.pid)return {ok:false,msg:'That passphrase is not right.'};
+    const recs=(await allRec()).map(r=>({id:r.id,type:r.type,u:r.u,d:b64e(r.data)}));
+    const f={app:'clinic-backup',v:1,made:new Date().toISOString(),n:recs.length,bw:await wrapPtr(p.key,{k:b64e(KRAW)}),recs};
+    const bytes=await gzBytes(new TextEncoder().encode(JSON.stringify(f)));
+    const name='clinic-backup-'+f.made.slice(0,10)+'.clinicbackup';
+    const a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a2.download=name;document.body.append(a2);a2.click();a2.remove();
+    LASTBKP=Date.now();await setMeta('lastBackup',LASTBKP);BSNOOZE=0;await delMeta('backupSnooze');
+    return {ok:true,msg:'Backup saved: '+recs.length+' records, '+Math.max(1,Math.round(bytes.length/1024))+' KB. Keep the file somewhere safe.'};
+  }catch(x){return {ok:false,msg:'Could not create backup: '+((x&&x.message)||'error')}}
+}
+async function restoreMerge(file,pass){
+  const f=await readBackupFile(file);
+  const p=await dPass(pass);
+  let K;try{K=await crypto.subtle.importKey('raw',b64d((await unwrapPtr(p.key,f.bw)).k),'AES-GCM',false,['decrypt'])}catch(e){throw new Error('That passphrase does not open this backup.')}
+  let add=0,upd=0,same=0,bad=0;
+  for(const r of f.recs){
+    let o;try{o=await unpackWith(b64d(r.d),K)}catch(e){bad++;continue}
+    if(!o||o.del||!o.type||!mem[o.type]||!o.id)continue;
+    const cur=mem[o.type][o.id];
+    if(!cur){await save(o.type,o);add++}
+    else if((cur.u||0)<(o.u||0)){await save(o.type,o);upd++}
+    else same++;
+  }
+  return {add,upd,same,bad,made:f.made};
+}
+
 async function settings(){
   const W=$('#wrap'),bio=bioOK()?await getMeta('bio'):null,cn=await getMeta('clinicName')||'';
   W.innerHTML=crumb('Back')+`<div class="ph">Settings</div>
@@ -640,27 +693,30 @@ async function settings(){
   <div class="card"><b>Prescription header</b><p class="note">Printed at the top of each prescription (doctor name, clinic, phone).</p><textarea id="cn" style="min-height:70px">${esc(cn)}</textarea></div>
   <div class="card"><b>Security</b><p class="note">Your passphrase and recovery code work on every device.</p>
   <div class="row">${bioOK()?`<button class="ghost sm" id="bio">${bio?'Turn off fingerprint unlock':'Turn on fingerprint unlock (this device)'}</button>`:''}<button class="ghost sm" id="cpw">Change passphrase</button><button class="ghost sm" id="nrc">New recovery code</button></div></div>
-  <div class="card"><b>Backup</b><p class="note">Download an encrypted copy of all your records to keep on a drive or email to yourself. It is unreadable without your passphrase, and can be restored from the first screen of the app.</p><button class="ghost sm" id="bkp">Download backup</button><p class="err" id="bm"></p></div>
+  <div class="card"><b>Backup</b><p class="note">One encrypted file with every record in it, kept on the phone or a drive. It opens only with your passphrase. Make one every month.</p><p class="note" id="bl">${LASTBKP?'Last backup: '+fmtD(LASTBKP):'No backup made yet.'}</p><div class="row"><button class="sm" id="bkp">Download backup</button><button class="ghost sm" id="brs">Restore from a file</button></div><p class="err" id="bm"></p><input id="brf" type="file" style="display:none"></div>
   <div class="row"><button class="ghost" id="lk">Lock now</button></div>`;wireBack();
-  $('#bkp').onclick=async()=>{const a=prompt('Type your passphrase to create the backup:');if(!a)return;const vault=await getMeta('vault');
-    try{const p=await dPass(a);if(p.id!==vault.pid){$('#bm').textContent='That passphrase is not right.';return}
-      const recs=(await allRec()).map(r=>({id:r.id,type:r.type,u:r.u,d:b64e(r.data)}));
-      const f={app:'clinic-backup',v:1,made:new Date().toISOString(),n:recs.length,bw:await wrapPtr(p.key,{k:b64e(KRAW)}),recs};
-      const a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([JSON.stringify(f)],{type:'application/json'}));a2.download='clinic-backup-'+f.made.slice(0,10)+'.clinicbackup';document.body.append(a2);a2.click();a2.remove();
-      $('#bm').style.color='var(--acc)';$('#bm').textContent='Backup saved ('+recs.length+' records). Keep the file somewhere safe.'}catch(x){$('#bm').textContent='Could not create backup: '+(x&&x.message||'error')}};
+  $('#bkp').onclick=async()=>{const r=await makeBackup();$('#bm').style.color=r.ok?'var(--acc)':'';$('#bm').textContent=r.msg||'';if(r.ok)$('#bl').textContent='Last backup: '+fmtD(LASTBKP)};
+  $('#brs').onclick=()=>$('#brf').click();
+  $('#brf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    const a=prompt('Type the passphrase you used when you made that backup:');if(!a)return;
+    $('#bm').style.color='';$('#bm').textContent='Restoring…';
+    try{const r=await restoreMerge(f,a);$('#bm').style.color='var(--acc)';
+      $('#bm').textContent='Restored: '+r.add+' records added, '+r.upd+' updated, nothing deleted.'+(r.bad?' ('+r.bad+' records in the file could not be read.)':'');renderSide()}
+    catch(x){$('#bm').textContent=(x&&x.message)||'Could not restore that file.'}};
   $('#cn').oninput=e=>setMeta('clinicName',e.target.value);$('#sn').onclick=()=>{sync.run();$('#ss').textContent='Syncing…'};
   $('#cpw').onclick=()=>go({n:'sec',k:'pass'});$('#nrc').onclick=()=>go({n:'sec',k:'code'});$('#lk').onclick=lock;
   if($('#bio'))$('#bio').onclick=async()=>{try{if(bio){await delMeta('bio');alert('Fingerprint unlock is off.')}else{await bioEnable();alert('Fingerprint unlock is on for this device. Your passphrase and recovery code still work.')}}catch(x){alert('Could not change fingerprint unlock: '+(x&&x.message||'cancelled'))}settings()};
 }
 function secureForm(kind){
   const pw=kind==='pass';
-  $('#wrap').innerHTML=crumb('Settings')+`<div class="ph">${pw?'Change passphrase':'New recovery code'}</div><div class="card"><label style="margin-top:0">Current passphrase</label><input id="o" type="password" autocomplete="current-password">${pw?'<label>New passphrase</label><input id="n1" type="password" autocomplete="new-password"><label>Repeat new passphrase</label><input id="n2" type="password" autocomplete="new-password">':'<p class="note">This replaces the old recovery code. The old code stops working.</p>'}<p class="err" id="m"></p><div class="row" style="margin-top:12px"><button id="go">Continue</button></div></div>`;wireBack();
+  $('#wrap').innerHTML=crumb('Settings')+`<div class="ph">${pw?'Change passphrase':'New recovery code'}</div>${pw?'<div class="card" style="border-color:#e3c9c6;background:#fdf7f6"><b style="color:var(--red)">Read this first</b><p class="note">Your records stay exactly as they are: same patients, same visits, nothing is re-saved or lost. What changes is the key that opens them. The old passphrase stops working, every other device will ask for the new one the next time it locks, and your recovery code still works as before.</p></div>':''}<div class="card"><label style="margin-top:0">Current passphrase</label><input id="o" type="password" autocomplete="current-password">${pw?'<label>New passphrase</label><input id="n1" type="password" autocomplete="new-password"><label>Repeat new passphrase</label><input id="n2" type="password" autocomplete="new-password">':'<p class="note">This replaces the old recovery code. The old code stops working.</p>'}<p class="err" id="m"></p><div class="row" style="margin-top:12px"><button id="go">Continue</button></div></div>`;wireBack();
   $('#go').onclick=async()=>{const vault=await getMeta('vault');let ptr,cur;
     try{cur=await dPass($('#o').value);ptr=await unwrapPtr(cur.key,vault.w)}catch(e){return $('#m').textContent='Current passphrase is wrong.'}
     try{
     if(pw){const a=$('#n1').value,e=passCheck(a,$('#n2').value);if(e)return $('#m').textContent=e;
+      if(!confirm('Change the passphrase now?\n\nYour records are kept. The old passphrase will stop working, other devices will need the new one after they lock, and your recovery code still works.'))return;
       const p=await dPass(a),w=await wrapPtr(p.key,ptr);await ptrPut('p',p.id,w);if(p.id!==cur.id)await ptrDel('p',cur.id);
-      await setMeta('vault',{...vault,pid:p.id,w});alert('Passphrase changed. Other devices keep working. They will ask for the new one next time they lock.');history.back()}
+      await setMeta('vault',{...vault,pid:p.id,w});alert('Passphrase changed. Your records are untouched. Other devices will ask for the new passphrase the next time they lock.');history.back()}
     else{const code=newCode();
       showCode(code,async()=>{const c=await dCode(code);const nptr={...ptr,r:c.id},w=await wrapPtr(cur.key,nptr);
         await ptrPut('rc',c.id,await wrapPtr(c.key,{k:ptr.k,v:ptr.v}));await ptrPut('p',cur.id,w);if(ptr.r&&ptr.r!==c.id)await ptrDel('rc',ptr.r);
