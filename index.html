@@ -445,7 +445,17 @@ function renderSide(){
     }else if(due){
       bkb=`<div class="card bkdue"><b>Monthly backup</b><p class="note">${LASTBKP?'Last backup: '+fmtD(LASTBKP)+'.':'You have not made a backup yet.'} One encrypted file with every record, kept on the phone or a drive.</p><div class="row"><button class="sm" id="bkn">Make backup</button><button class="ghost sm" id="bkl">Later</button></div></div>`;
     }
-    L.innerHTML=bkb+(all.map(p=>`<div class="pr ${p.pri?'pri':''} ${route.n==='patient'&&route.id==p.id?'on':''}" data-id="${p.id}"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(p.name)}</b><span>${[age(p),lastVisit(p.id)].filter(Boolean).join(' · ')}</span></div></div>`).join('')||'<div class="empty">No patients yet.<br><span style="font-size:14px;font-family:inherit">Tap + to add the first one.</span></div>');
+    const prow=p=>`<div class="pr ${p.pri?'pri':''} ${route.n==='patient'&&route.id==p.id?'on':''}" data-id="${p.id}"><div class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(p.name)}</b><span>${[age(p),lastVisit(p.id)].filter(Boolean).join(' · ')}</span></div></div>`;
+    let list;
+    if(query)list=all.map(prow).join('')||'<div class="empty">No patient matches that name.</div>';
+    else{
+      const top=all.filter(p=>p.pri),rest=all.filter(p=>!p.pri);
+      list=(top.length?`<div class="sub">Top priority</div>${top.map(prow).join('')}`:'')
+        +(top.length&&rest.length?'<div class="sub">All patients</div>':'')
+        +rest.map(prow).join('')
+        +(all.length?'':'<div class="empty">No patients yet.<br><span style="font-size:14px;font-family:inherit">Tap + to add the first one.</span></div>');
+    }
+    L.innerHTML=bkb+list;
     $$('#plist .pr').forEach(el=>el.onclick=()=>{stack=[{n:'home'}];route={n:'patient',id:el.dataset.id};history.pushState({},'');render()});
     if($('#bkn')){$('#bkn').onclick=async()=>{const r=await makeBackup();if(!r.ok){if(r.msg)alert(r.msg);return}renderSide()};
       $('#bkl').onclick=async()=>{
