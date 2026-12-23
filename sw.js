@@ -1,4 +1,4 @@
-const C='clinic-v11';
+const C='clinic-v12';
 const SHELL=['./','./index.html','./manifest.json','./icon.svg'];
 self.addEventListener('install',e=>{
   self.skipWaiting();

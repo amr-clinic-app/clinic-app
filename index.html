@@ -84,6 +84,8 @@ aside{background:var(--side);border-right:1px solid var(--line);display:flex;fle
 .sug{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .sug button{background:var(--tint);color:var(--acc);border:1px solid var(--line);font-size:13px;padding:6px 12px;border-radius:999px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sug button:hover{background:#dbe7ea;color:var(--acc)}
+.sug button.w{background:#e8f0f1;border-style:dashed;font-weight:600}
+.sug .lb{font-size:10px;text-transform:uppercase;letter-spacing:1.1px;color:var(--mute);align-self:center;margin-right:2px}
 .med{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0;background:#fcfbf9}
 .med input:first-child{grid-column:1/3}.med button{grid-column:1/3}
 .list-card{cursor:pointer;padding:16px 20px}.list-card:hover{border-color:#cfd9dc}
@@ -122,7 +124,7 @@ aside{background:var(--side);border-right:1px solid var(--line);display:flex;fle
   <div class="ahead">
    <div class="top"><div class="brand"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div><div><b>Clinic</b><small>Patient records</small></div></div><div id="chip"><i></i><span>…</span></div></div>
    <div class="seg"><button id="s1" class="on">Patients</button><button id="s2">Appointments</button></div>
-   <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="Search patients"></div>
+   <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="Search patients" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></div>
   </div>
   <div id="plist"></div>
   <div class="afoot"><button class="sm" id="addb">+ New patient</button><button class="ghost sm" id="gear">Settings</button></div>
@@ -426,6 +428,7 @@ $('#addb').onclick=addNew;$('#fab').onclick=addNew;
 $('#gear').onclick=()=>go({n:'settings'});$('#t3').onclick=()=>go({n:'settings'});
 $('#s1').onclick=$('#t1').onclick=()=>{sect='pts';route={n:'home'};stack=[];render()};
 $('#s2').onclick=$('#t2').onclick=()=>{sect='apt';route={n:'home'};stack=[];render()};
+if($('#q')){$('#q').setAttribute('name','sq'+Math.random().toString(36).slice(2,9));$('#q').setAttribute('autocomplete','off')}
 $('#q').oninput=e=>{query=e.target.value;renderSide()};
 $('#chip').onclick=()=>{if(sync.err&&sync.err!=='offline')alert('Sync problem: '+sync.err+'\nYour data is safe on this device and will keep retrying.');else sync.run()};
 const age=p=>p.age?esc(p.age)+' yrs':'';
@@ -553,35 +556,104 @@ function suFind(pool,prefix,limit){
   for(const c of out){const k=c.n;if(seen.has(k))continue;seen.add(k);res.push(c);if(res.length>=limit)break}
   return res;
 }
+const PREDF={
+  complaint:()=>Object.values(mem.visits).map(v=>v.complaint),
+  exam:()=>Object.values(mem.visits).map(v=>v.exam),
+  radio:()=>Object.values(mem.visits).map(v=>v.radio),
+  rxnotes:()=>Object.values(mem.rx).map(r=>r.notes)
+};
+const tokW=s=>String(s||'').split(/[^\p{L}\p{N}\-'’]+/u).filter(Boolean);
+function predModel(key){
+  const same=new Map(),all=new Map();
+  const add=(m,ctx,w)=>{let e=m.get(ctx);if(!e)m.set(ctx,e=new Map());e.set(w,(e.get(w)||0)+1)};
+  for(const k of Object.keys(PREDF)){
+    const m=k===key?same:all;
+    for(const t of (PREDF[k]||(()=>[]))()){
+      const w=tokW(t);if(w.length<2)continue;
+      for(let i=1;i<w.length;i++){
+        const p1=normT(w[i-1]),p2=i>1?normT(w[i-2])+' '+p1:null;
+        add(m,p1,w[i]);if(p2)add(m,p2,w[i]);
+      }
+    }
+  }
+  return {same,all};
+}
+function predNext(model,ctx2,ctx1,skip){
+  const out=new Map();
+  const take=(m,c,w)=>{
+    const e=m.get(c);if(!e)return;
+    for(const [word,cnt] of e){const n=normT(word);if(!n||n===skip)continue;out.set(word,(out.get(word)||0)+cnt*w)}
+  };
+  if(ctx2){take(model.same,ctx2,4);take(model.all,ctx2,2)}
+  if(ctx1){take(model.same,ctx1,2);take(model.all,ctx1,1)}
+  return [...out.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,3).map(x=>x[0]);
+}
 function wireSuggest(input,key){
-  if(!input)return;const pool=suPool(key);if(!pool.length)return;
+  if(!input)return;const pool=suPool(key);const model=PREDF[key]?predModel(key):null;
+  if(!pool.length&&!model)return;
   const box=document.createElement('div');box.className='sug';box.style.display='none';
   input.insertAdjacentElement('afterend',box);
+  const put=(text,pos)=>{
+    input.focus();try{input.setSelectionRange(pos,pos)}catch(e){}
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  };
   const upd=()=>{
     const v=input.value,pos=input.selectionStart==null?v.length:input.selectionStart;
-    const m=v.slice(0,pos).match(/[\p{L}\p{N}][\p{L}\p{N}\-'’]*$/u);
+    const before=v.slice(0,pos);
+    const m=before.match(/[\p{L}\p{N}][\p{L}\p{N}\-'’]*$/u);
     const tok=m?m[0]:'';
     const m2=v.slice(pos).match(/^[\p{L}\p{N}\-'’]*/u);
     const end=pos+(m2?m2[0].length:0);
     const list=tok.length>=2?suFind(pool,tok,6):[];
+    let preds=[];
+    if(model){
+      const words=tokW(before);
+      if(tok)words.pop();
+      const ctx1=words.length?normT(words[words.length-1]):'';
+      const ctx2=words.length>1?normT(words[words.length-2])+' '+ctx1:null;
+      const seen=new Set(list.map(c=>normT(c.text)));
+      if(ctx1||ctx2)preds=predNext(model,ctx2,ctx1,tok?normT(tok):'').filter(w=>!seen.has(normT(w)));
+      if(!preds.length&&tok.length>=2){ // typing a word that has been followed by something before
+        const w=normT(tok);
+        if(model.same.has(w)||model.all.has(w))preds=predNext(model,null,w,'').filter(x=>!seen.has(normT(x)));
+      }
+    }
     box.innerHTML='';
-    if(!list.length){box.style.display='none';return}
+    if(!preds.length&&!list.length){box.style.display='none';return}
     box.style.display='flex';
+    if(preds.length){
+      const lb=document.createElement('span');lb.className='lb';lb.textContent='next';box.append(lb);
+      for(const w of preds){
+        const b=document.createElement('button');b.type='button';b.className='w';b.textContent=w;
+        b.onmousedown=e=>e.preventDefault();
+        b.onclick=()=>{
+          const v2=input.value,p2=input.selectionStart==null?v2.length:input.selectionStart;
+          const b2=v2.slice(0,p2),a2=v2.slice(p2);
+          const sp=/[\p{L}\p{N}]$/u.test(b2)?' ':'';
+          const ins=sp+w+' ';
+          input.value=b2+ins+a2;put(w,p2+ins.length);
+        };
+        box.append(b);
+      }
+    }
     for(const c of list){
       const b=document.createElement('button');b.type='button';b.textContent=c.text;
       b.onmousedown=e=>e.preventDefault();
-      b.onclick=()=>{const s=pos-tok.length;input.value=v.slice(0,s)+c.text+v.slice(end);const np=s+c.text.length;
-        input.focus();try{input.setSelectionRange(np,np)}catch(e){}
-        input.dispatchEvent(new Event('input',{bubbles:true}))};
+      b.onclick=()=>{const s=pos-tok.length;input.value=v.slice(0,s)+c.text+v.slice(end);put(c.text,s+c.text.length)};
       box.append(b);
     }
   };
   ['input','click','keyup','focus','select'].forEach(ev=>input.addEventListener(ev,upd));
+  input.addEventListener('keydown',e=>{
+    if(e.key!=='Tab')return;
+    const first=box.querySelector('button.w');if(!first)return;
+    e.preventDefault();first.click();
+  });
   upd();
 }
 function editPatient(p){
   const W=$('#wrap');
-  W.innerHTML=crumb(p.id?esc(p.name):'Patients')+`<div class="ph">${p.id?'Edit patient':'New patient'}</div><div class="card"><label style="margin-top:0">Name</label><input id="n" value="${esc(p.name)}" autocomplete="off"><label>Age</label><input id="a" type="number" inputmode="numeric" value="${esc(p.age)}">
+  W.innerHTML=crumb(p.id?esc(p.name):'Patients')+`<div class="ph">${p.id?'Edit patient':'New patient'}</div><div class="card"><label style="margin-top:0">Name</label><input id="n" value="${esc(p.name)}" autocomplete="off" name="pn${Math.random().toString(36).slice(2,7)}" spellcheck="false"><label>Age</label><input id="a" type="number" inputmode="numeric" value="${esc(p.age)}">
   <div class="row" style="margin-top:24px"><button id="s">Save</button>${p.id?'<button class="danger" id="d">Delete patient</button>':''}</div></div>`;wireBack();
   $('#s').onclick=async()=>{const name=$('#n').value.trim();if(!name)return $('#n').focus();
     const o={...p,id:p.id||uid(),name,age:$('#a').value};await save('patients',o);stack=[{n:'home'}];route={n:'patient',id:o.id};history.pushState({},'');render()};
